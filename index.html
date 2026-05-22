@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>سجل العمل الموحد — سعيد احمد مبروك</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+/* ═══════════════════════════════════════════════════════════════════
+   style.css — نظام التصميم (تم التحديث والتبسيط)
+═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ألوان التطبيق العصرية والاحترافية */
+  --primary:     #2563eb; --primary-d:   #1e40af; --primary-l:   #dbeafe; --primary-m:   #60a5fa;
+  --secondary:   #0f172a; --secondary-d: #020617; --secondary-l: #f1f5f9; --secondary-m: #cbd5e1;
+  --accent:      #f59e0b;
+
+  /* حالات العمل */
+  --income:   #16a34a; /* للموجب أو المتاح */
+  --expense:  #dc2626; /* للسالب أو المستهلك */
+  --cash:     #d97706; /* التنبيهات */
+
+  /* الخلفيات والأسطح */
+  --bg:       #f8fafc;
+  --surface:  #ffffff;
+  --surface2: #f1f5f9;
+  --border:   #e2e8f0;
+
+  /* النصوص */
+  --text:     #0f172a;
+  --text2:    #475569;
+  --text3:    #94a3b8;
+
+  /* القياسات والتأثيرات */
+  --radius:      16px;
+  --radius-s:    10px;
+  --shadow:      0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+  --shadow-m:    0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  --transition:  .2s cubic-bezier(.4,0,.2,1);
+}
+
+/* الوضع الداكن */
+[data-theme="dark"] {
+  --bg:       #0f172a;
+  --surface:  #1e293b;
+  --surface2: #334155;
+  --border:   #475569;
+  --text:     #f8fafc;
+  --text2:    #cbd5e1;
+  --text3:    #94a3b8;
+  --primary-l:   rgba(37, 99, 235, .18);
+  --secondary-l: rgba(15, 23, 42, .18);
+  --shadow:   0 4px 6px -1px rgba(0,0,0,.3);
+}
+
+/* Base */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Cairo',sans-serif;
+  background:var(--bg); color:var(--text);
+  min-height:100vh; max-width:480px; margin:0 auto; position:relative;
+  transition:background var(--transition), color var(--transition);
+}
+button, input, textarea, select {font-family:'Cairo',sans-serif;}
+button {cursor:pointer;}
+
+/* الشريط العلوي */
+.topbar{
+  background:var(--primary); color:#fff; padding:12px 16px;
+  position:sticky; top:0; z-index:60; transition:background .35s ease;
+  box-shadow: 0 2px 10px rgba(37,99,235,0.2);
+}
+.topbar.vault-mode {background:var(--secondary)}
+
+.topbar-inner{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.topbar-user{cursor:pointer;min-width:0}
+.topbar-name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-sub{font-size:11px;opacity:.85;margin-top:1px}
+.topbar-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.topbar-btn{
+  width:36px;height:36px;border-radius:10px;border:none;
+  background:rgba(255,255,255,.2);color:#fff;font-size:16px;
+  display:flex;align-items:center;justify-content:center;transition:background .15s;
+}
+.topbar-btn:active{background:rgba(255,255,255,.35)}
+
+.year-pill{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.18);padding:4px 12px;border-radius:30px;}
+.year-nav{background:transparent;border:none;color:#fff;font-size:20px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.year-nav:active{background:rgba(255,255,255,.25)}
+.year-display{font-size:15px;font-weight:800;min-width:52px;text-align:center}
+
+/* القاعدة السفلية */
+.bottom-nav{
+  position:fixed;bottom:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:480px;background:var(--surface);
+  border-top:1px solid var(--border);display:flex;align-items:stretch;
+  z-index:60;padding-bottom:env(safe-area-inset-bottom,0);
+  box-shadow:0 -4px 20px rgba(0,0,0,.05);
+}
+.nav-tab{
+  flex:1;padding:12px 4px 10px;border:none;background:transparent;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  color:var(--text3);font-size:11px;font-weight:700;transition:color var(--transition);
+}
+.nav-tab .nav-icon{font-size:24px;transition:transform .2s}
+.nav-tab.active-work  {color:var(--primary)}
+.nav-tab.active-vault {color:var(--secondary)}
+.nav-tab.active-work .nav-icon, .nav-tab.active-vault .nav-icon{transform:scale(1.15)}
+
+/* الأقسام */
+.section{display:none;padding-bottom:120px}
+.section.active{display:block; animation: fadeIn 0.3s ease;}
+@keyframes fadeIn { from {opacity: 0; transform: translateY(5px);} to {opacity: 1; transform: none;} }
+
+/* شريط الأشهر */
+.month-strip{background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+.month-strip::-webkit-scrollbar{display:none}
+.month-inner{display:flex;gap:6px;padding:10px 14px;min-width:max-content}
+.mchip{
+  padding:6px 16px;border-radius:20px;border:1.5px solid var(--border);
+  background:var(--surface);color:var(--text2);font-size:13px;font-weight:700;
+  white-space:nowrap;transition:all .15s;
+}
+.mchip.sel-work  {background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* الإحصائيات */
+.stats-area{padding:14px 14px 6px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.scard{
+  background:var(--surface);border-radius:var(--radius);padding:14px;
+  box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;transition:box-shadow .15s;
+}
+.scard:active{box-shadow:var(--shadow-m)}
+.sicon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.si-work  {background:var(--primary-l)}
+.si-blue  {background:#eff6ff}
+.si-amber {background:#fffbeb}
+.si-vault {background:var(--secondary-l)}
+.sinfo{flex:1;min-width:0}
+.snum{font-size:22px;font-weight:800;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snum.c-work  {color:var(--primary)}
+.snum.c-blue  {color:#2563eb}
+.snum.c-amber {color:#d97706}
+.slbl{font-size:12px;color:var(--text2);margin-top:4px; font-weight:600}
+
+/* الرسم البياني */
+.chart-wrap{padding:0 14px 10px}
+.chart-card{background:var(--surface);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+.chart-title{font-size:13px;font-weight:800;color:var(--text2);margin-bottom:12px}
+.chart-bars{display:flex;align-items:flex-end;gap:4px;height:70px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;cursor:pointer}
+.bar{width:100%;border-radius:4px 4px 0 0;min-height:2px;transition:opacity .15s, background .2s}
+.bar:hover{opacity:.8}
+.bar.work-bar    {background:var(--primary-m)}
+.bar.work-bar.act{background:var(--primary)}
+.bar-lbl{font-size:10px;color:var(--text3); font-weight:600}
+
+/* الفلاتر */
+.list-area{padding:10px 14px 0}
+.filter-strip{
+  display:flex;gap:6px;padding:10px 14px;overflow-x:auto;scrollbar-width:none;
+  background:var(--surface);border-bottom:1px solid var(--border);
+}
+.filter-strip::-webkit-scrollbar{display:none}
+.fchip{
+  padding:6px 14px;border-radius:14px;border:1.5px solid var(--border);
+  background:var(--surface);color:var(--text2);font-size:12px;font-weight:700;
+  white-space:nowrap;flex-shrink:0;transition:all .15s;
+}
+.fchip.on{background:var(--text);color:var(--surface);border-color:var(--text)}
+
+/* بطاقات أيام العمل */
+.dcard{
+  background:var(--surface);border-radius:var(--radius);padding:14px;
+  margin-bottom:10px;box-shadow:var(--shadow);display:flex;align-items:center;
+  gap:12px;cursor:pointer;position:relative;overflow:hidden;
+  border-right:4px solid var(--border);transition:box-shadow .15s,transform .1s;
+}
+.dcard:active{transform:scale(0.98)}
+.dcard.has-work    {border-right-color:var(--primary)}
+.dcard.has-vac     {border-right-color:#2563eb}
+.dcard.is-today    {background:linear-gradient(135deg, rgba(37,99,235,0.05) 0%, var(--surface) 60%); border-right-color:var(--accent)}
+.dcard.friday-worked{border-right-color:var(--cash);border-right-width:6px}
+.dnum{
+  width:42px;height:42px;border-radius:12px;background:var(--bg);color:var(--text);
+  display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;flex-shrink:0;
+}
+.dcard.has-work .dnum{background:var(--primary-l);color:var(--primary-d)}
+.dcard.has-vac  .dnum{background:#eff6ff;color:#2563eb}
+.dinfo{flex:1;min-width:0}
+.drow1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.dname{font-size:15px;font-weight:800}
+.ddate{font-size:12px;color:var(--text2); font-weight:600}
+.drow2{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.link-icons{display:flex;gap:4px;margin-top:6px}
+.link-icon{
+  font-size:14px;padding:3px 8px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--border);background:var(--surface2);transition:background .1s;
+}
+.link-icon:active{background:var(--border)}
+
+/* الشارات */
+.badge{padding:3px 8px;border-radius:10px;font-size:11px;font-weight:700;flex-shrink:0}
+.b-work   {background:var(--primary);color:#fff}
+.b-vac    {background:#2563eb;color:#fff}
+.b-cash   {background:var(--cash);color:#fff}
+.b-comp   {background:#fffbeb;color:#d97706;border:1px solid #d97706}
+.b-casual {background:#fff7ed;color:#ea580c;border:1px solid #ea580c}
+.b-rest   {background:#f0fdf4;color:#16a34a;border:1px solid #16a34a}
+.b-reg    {background:#eff6ff;color:#2563eb;border:1px solid #2563eb}
+.comp-badge{font-size:10px;font-weight:800;padding:3px 8px;border-radius:8px}
+.comp-badge.taken{background:#fef2f2;color:var(--expense)}
+.comp-badge.avail{background:#f0fdf4;color:var(--income)}
+
+/* الخزانة والملاحظات */
+.vault-tabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border)}
+.vtab{
+  flex:1;padding:12px 4px;text-align:center;font-size:13px;font-weight:800;
+  color:var(--text2);border:none;background:transparent;border-bottom:3px solid transparent;transition:all .15s;
+}
+.vtab.active{color:var(--secondary);border-bottom-color:var(--secondary)}
+
+.ncard{
+  background:var(--surface);border-radius:var(--radius);padding:16px;
+  margin-bottom:10px;box-shadow:var(--shadow);cursor:pointer;position:relative;
+}
+.ncard.secret .ncontent{filter:blur(6px);transition:filter .3s;user-select:none}
+.ncard.secret.revealed .ncontent{filter:none}
+.ncard-header{display:flex;align-items:flex-start;gap:10px;margin-bottom:8px}
+.ncat-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0;margin-top:5px; background:var(--secondary)}
+.dot-personal {background:var(--primary)}
+.ntitle-block{flex:1;min-width:0}
+.ntitle{font-size:15px;font-weight:800}
+.ndate{font-size:12px;color:var(--text2);margin-top:2px}
+.nbadges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.nbadge{padding:3px 10px;border-radius:8px;font-size:10px;font-weight:800}
+.nb-personal {background:var(--primary-l);color:var(--primary-d)}
+.nb-art      {background:var(--secondary-l);color:var(--secondary-d)}
+.nb-secret   {background:#1e293b;color:#94a3b8}
+.ncontent{font-size:14px;color:var(--text2);line-height:1.6;margin-top:8px}
+.secret-reveal-btn{
+  position:absolute;top:14px;left:14px;background:var(--secondary);color:var(--surface);
+  border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;
+}
+
+/* FAB */
+.fab{
+  position:fixed;bottom:calc(80px + env(safe-area-inset-bottom,0px));
+  left:50%;transform:translateX(-50%);background:var(--primary);color:#fff;
+  border:none;border-radius:50px;padding:14px 28px;font-size:15px;font-weight:800;
+  box-shadow:0 8px 24px rgba(37,99,235,0.3);z-index:50;white-space:nowrap;
+  transition:background .2s,opacity .2s,transform .2s;
+}
+.fab.vault-mode {background:var(--secondary); box-shadow:0 8px 24px rgba(15,23,42,0.3);}
+.fab:active{transform:translateX(-50%) scale(.96)}
+
+/* رسالة Toast */
+.toast{
+  position:fixed;top:80px;left:50%;
+  transform:translateX(-50%) translateY(-10px);
+  background:#1e293b;color:#fff;padding:12px 24px;border-radius:30px;
+  font-size:14px;font-weight:700;z-index:999;
+  opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* نظام الألواح المنزلقة */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.5);
+  z-index:80;display:none;align-items:flex-end;justify-content:center;
+  backdrop-filter: blur(2px);
+}
+.overlay.open{display:flex}
+.sheet{
+  background:var(--surface);border-radius:24px 24px 0 0;
+  width:100%;max-width:480px;max-height:90vh;overflow-y:auto;
+  padding:12px 20px 36px;box-shadow:0 -10px 40px rgba(0,0,0,.15);
+  animation:slideUp .3s cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-handle{width:48px;height:5px;background:var(--border);border-radius:4px;margin:0 auto 20px;}
+.sheet-title{font-size:18px;font-weight:800;margin-bottom:20px; color:var(--text)}
+
+/* حقول النماذج */
+.fg{margin-bottom:16px}
+.flbl{font-size:13px;font-weight:800;color:var(--text2);display:block;margin-bottom:8px}
+.finp{
+  width:100%;background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:var(--radius-s);padding:12px 14px;font-size:15px;color:var(--text);
+  outline:none;transition:border-color .15s, background .15s;
+}
+.finp:focus      {border-color:var(--primary); background:var(--surface)}
+.finp.vault:focus{border-color:var(--secondary)}
+
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn-grid.three{grid-template-columns:1fr 1fr 1fr}
+.gbtn{
+  padding:12px 8px;border-radius:var(--radius-s);border:1.5px solid var(--border);
+  background:var(--surface2);color:var(--text2);font-size:13px;font-weight:800;
+  transition:all .15s;text-align:center;
+}
+.gbtn.sel-work  {background:var(--primary-l);border-color:var(--primary);color:var(--primary-d)}
+.gbtn.sel-vac   {background:#eff6ff;border-color:#2563eb;color:#2563eb}
+.gbtn.sel-vault {background:var(--secondary-l);border-color:var(--secondary);color:var(--secondary-d)}
+
+/* أزرار الإجراءات */
+.sheet-actions{display:flex;gap:10px;margin-top:24px;padding-top:16px;border-top:1px solid var(--border)}
+.btn-cancel{flex:1;padding:14px;border-radius:var(--radius-s);border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:14px;font-weight:800;}
+.btn-save  {flex:2;padding:14px;border-radius:var(--radius-s);border:none;background:var(--primary);color:#fff;font-size:14px;font-weight:800;}
+.btn-save.vault {background:var(--secondary)}
+.btn-danger{flex:1;padding:14px;border-radius:var(--radius-s);border:none;background:#fef2f2;color:var(--expense);font-size:14px;font-weight:800;}
+
+/* منطقة الصورة */
+.img-zone{
+  border:2px dashed var(--border);border-radius:var(--radius-s);height:140px;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  color:var(--text3);font-size:14px;font-weight:700;overflow:hidden;transition:border-color .15s, background .15s;
+  background: var(--surface2);
+}
+.img-zone:hover{background:var(--surface)}
+.img-zone:active{border-color:var(--primary)}
+.img-zone img{width:100%;height:100%;object-fit:cover}
+.img-zone.filled{border-style:solid;border-color:var(--primary)}
+.img-row{display:flex;gap:8px;margin-top:8px}
+.img-btn{flex:1;padding:10px;border-radius:var(--radius-s);border:1.5px solid var(--border);background:var(--surface2);color:var(--text2);font-size:13px;font-weight:800; transition:all 0.15s;}
+.img-btn:active{transform:scale(0.96)}
+.img-btn.dl {border-color:var(--primary); background:var(--primary-l); color:var(--primary-d)}
+.img-btn.del{border-color:#fecaca;background:#fef2f2;color:var(--expense)}
+
+/* عناصر النماذج المتنوعة */
+.toggle-row{display:flex;align-items:center;gap:10px;padding:8px 0}
+.toggle-lbl{font-size:13px;font-weight:700;color:var(--text2)}
+.comp-list{display:flex;flex-direction:column;gap:8px;max-height:180px;overflow-y:auto; padding-right:4px;}
+.comp-item{
+  padding:12px 14px;border-radius:var(--radius-s);border:1.5px solid var(--border);
+  background:var(--surface2);font-size:13px;font-weight:700;
+  display:flex;justify-content:space-between;cursor:pointer;transition:all .15s;
+}
+.comp-item.sel{background:var(--primary-l);border-color:var(--primary);color:var(--primary-d)}
+.holiday-note{font-size:12px;color:#d97706;margin-top:5px;display:none; font-weight:700}
+.holiday-note.show{display:block; margin-bottom: 12px;}
+
+/* الحالة الفارغة */
+.empty-state{padding:60px 20px;text-align:center}
+.empty-state .emoji{font-size:56px;margin-bottom:16px}
+.empty-state .msg{font-size:18px;font-weight:800;color:var(--text2)}
+.empty-state .sub{font-size:14px;color:var(--text3);margin-top:6px; font-weight:600}
+
+/* الإحصائيات المعمقة */
+.deep-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.ds-card{background:var(--surface2);border-radius:var(--radius-s);padding:14px 10px;text-align:center}
+.ds-val{font-size:24px;font-weight:800;line-height:1}
+.ds-lbl{font-size:11px;font-weight:700;color:var(--text2);margin-top:6px}
+
+/* إضافات PIN */
+.pin-display{font-size:40px;text-align:center;padding:24px;letter-spacing:12px;color:var(--secondary)}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pin-btn{padding:20px;border-radius:var(--radius-s);border:1.5px solid var(--border);background:var(--surface2);font-size:24px;font-weight:800;transition:all .15s;}
+.pin-btn:active{background:var(--secondary-l);border-color:var(--secondary)}
+
+  </style>
+</head>
+<body data-theme="light">
+
+  <div class="topbar work-mode" id="mainTopbar">
+    <div class="topbar-inner">
+      <div class="year-pill">
+        <button class="year-nav" id="prevYearBtn">‹</button>
+        <span class="year-display" id="yearDisplay"></span>
+        <button class="year-nav" id="nextYearBtn">›</button>
+      </div>
+      <div class="topbar-actions">
+        <button class="topbar-btn" id="themeBtn" title="تبديل الوضع">🌙</button>
+        <button class="topbar-btn" id="backupBtn" title="نسخ احتياطي">🔗</button>
+        <button class="topbar-btn" id="statsBtn" title="إحصائيات">📊</button>
+      </div>
+      <div class="topbar-user" id="userBlock">
+        <div class="topbar-name" id="topbarName">سعيد احمد مبروك</div>
+        <div class="topbar-sub" id="topbarSub">✏️ تعديل الملف</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section active" id="secWork">
+    <div class="month-strip"><div class="month-inner" id="workMonthStrip"></div></div>
+    <div class="stats-area"><div class="stats-grid" id="workStats"></div></div>
+    <div class="chart-wrap">
+      <div class="chart-card">
+        <div class="chart-title">أيام الشغل شهرياً 📅</div>
+        <div class="chart-bars" id="workChart"></div>
+      </div>
+    </div>
+    <div class="filter-strip" id="workFilters"></div>
+    <div class="list-area" id="workList"></div>
+  </div>
+
+  <div class="section" id="secVault">
+    <div class="vault-tabs">
+      <button class="vtab active" id="vtabAll" data-tab="all">📋 الكل</button>
+      <button class="vtab" id="vtabPersonal" data-tab="personal">🔐 شخصي</button>
+      <button class="vtab" id="vtabArt" data-tab="art">🎨 فني / عام</button>
+    </div>
+    <div class="list-area" id="vaultList" style="margin-top:12px"></div>
+  </div>
+
+  <button class="fab" id="fabBtn">➕ تسجيل يوم</button>
+
+  <div class="bottom-nav">
+    <button class="nav-tab active-work" id="navWork" data-section="work">
+      <span class="nav-icon">📅</span>سجل العمل
+    </button>
+    <button class="nav-tab" id="navVault" data-section="vault">
+      <span class="nav-icon">📓</span>الخزانة والملاحظات
+    </button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <input type="file" id="hiddenFileInput" accept="image/*" style="display:none">
+  <input type="file" id="hiddenImportInput" accept=".json" style="display:none">
+  <div class="overlay" id="overlay">
+    <div id="sheetRoot"></div>
+  </div>
+
+  <script>
+'use strict';
+
+// ══════════════════════════════════════════════════════════════════
+//  1. DB-SERVICE
+// ══════════════════════════════════════════════════════════════════
+const DB = (() => {
+  let _db = null;
+  const DB_NAME = 'UnifiedTrackerV1';
+  // تمت إزالة المخازن الخاصة بالماليات للحفاظ على نظافة قاعدة البيانات مستقبلاً
+  const STORES  = [
+    'yearlyDays', 'workImages', 'noteStore', 'settingsStore'
+  ];
+
+  function open() {
+    return new Promise((res, rej) => {
+      const req = indexedDB.open(DB_NAME, 2); // تحديث الإصدار لتطبيق التغييرات
+      req.onupgradeneeded = e => {
+        const d = e.target.result;
+        STORES.forEach(s => {
+          if (!d.objectStoreNames.contains(s))
+            d.createObjectStore(s, { keyPath: 'key' });
+        });
+      };
+      req.onsuccess = e => { _db = e.target.result; res(); };
+      req.onerror   = e => rej(e);
+    });
+  }
+
+  function get(store, key) {
+    return new Promise(res => {
+      const r = _db.transaction(store, 'readonly').objectStore(store).get(key);
+      r.onsuccess = () => res(r.result ? r.result.value : null);
+      r.onerror   = () => res(null);
+    });
+  }
+
+  function set(store, key, value) {
+    return new Promise((res, rej) => {
+      const r = _db.transaction(store, 'readwrite').objectStore(store).put({ key, value });
+      r.onsuccess = res;
+      r.onerror   = rej;
+    });
+  }
+
+  function del(store, key) {
+    return new Promise((res, rej) => {
+      const r = _db.transaction(store, 'readwrite').objectStore(store).delete(key);
+      r.onsuccess = res;
+      r.onerror   = rej;
+    });
+  }
+
+  function getAll(store) {
+    return new Promise(res => {
+      const r = _db.transaction(store, 'readonly').objectStore(store).getAll();
+      r.onsuccess = () => res(r.result || []);
+      r.onerror   = () => res([]);
+    });
+  }
+
+  return { open, get, set, del, getAll };
+})();
+
+const DataService = {
+  async loadAll(state) {
+    const yr = state.currentYear;
+    state.yearDays    = (await DB.get('yearlyDays',   `days_${yr}`))         || {};
+    state.notes       = (await DB.get('noteStore',    'notes'))                || {};
+    state.settings    = (await DB.get('settingsStore','appSettings'))          || { PIN:'' };
+    state.storedPIN   = state.settings.PIN || '';
+
+    const imgSet   = new Set();
+    const dateKeys = Object.keys(state.yearDays);
+    const imgResults = await Promise.all(
+      dateKeys.map(ds => DB.get('workImages', `img_${yr}_${ds}`))
+    );
+    dateKeys.forEach((ds, i) => { if (imgResults[i]) imgSet.add(ds); });
+    state.imageDatesSet = imgSet;
+  },
+
+  async saveWorkData(state) {
+    await DB.set('yearlyDays', `days_${state.currentYear}`, state.yearDays);
+  },
+
+  async saveNotes(state) {
+    await DB.set('noteStore', 'notes', state.notes);
+  },
+
+  async saveSettings(state) {
+    await DB.set('settingsStore', 'appSettings', state.settings);
+  },
+
+  async saveWorkImage(state, dateStr, base64) {
+    if (base64) {
+      await DB.set('workImages', `img_${state.currentYear}_${dateStr}`, base64);
+      state.imageDatesSet.add(dateStr);
+    } else {
+      await DB.del('workImages', `img_${state.currentYear}_${dateStr}`);
+      state.imageDatesSet.delete(dateStr);
+    }
+  },
+
+  getWorkImage(state, dateStr) {
+    return DB.get('workImages', `img_${state.currentYear}_${dateStr}`);
+  }
+};
+
+// ══════════════════════════════════════════════════════════════════
+//  2. STATE-MANAGER
+// ══════════════════════════════════════════════════════════════════
+const AppState = (() => {
+  const _subs = {};
+  function subscribe(key, cb) {
+    if (!_subs[key]) _subs[key] = new Set();
+    _subs[key].add(cb);
+    return () => _subs[key].delete(cb);
+  }
+  function notify(key) { if (_subs[key]) _subs[key].forEach(cb => cb()); }
+
+  const _raw = {
+    userName: localStorage.getItem('wt_name') || 'سعيد',
+    userId:   localStorage.getItem('wt_id')   || '',
+    yearDays: {}, notes: {}, settings: {},
+    imageDatesSet: new Set(),
+    currentYear:      new Date().getFullYear(),
+    currentMonth:     new Date().getMonth(),
+    currentSection:   'work',
+    currentVaultTab:  'all',
+    activeWorkFilters: [],
+    pendingImg64: null, editingDate: null, storedPIN: '',
+  };
+
+  const state = new Proxy(_raw, {
+    set(target, prop, value) { target[prop] = value; notify(prop); return true; }
+  });
+
+  return { state, subscribe, notify };
+})();
+
+const { state, subscribe, notify } = AppState;
+
+const MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const DAYS_AR = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const HOLIDAYS = ['2026-01-07','2026-01-25','2026-03-31','2026-04-25','2026-05-01','2026-06-07','2026-06-30','2026-07-23','2026-10-06'];
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function dateStr(y, m, d) { return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; }
+function getDOW(ds) { const [y, m, d] = ds.split('-'); return new Date(+y, +m-1, +d).getDay(); }
+function isHoliday(ds) { return HOLIDAYS.includes(ds); }
+function escHtml(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function uniqId() { return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function getDayEntry(state, ds) { return state.yearDays[ds] || null; }
+
+function getMonthDays(state, year, month) {
+  const total = new Date(year, month+1, 0).getDate();
+  const today = todayStr();
+  const res   = [];
+  for (let d = 1; d <= total; d++) {
+    const ds = dateStr(year, month+1, d);
+    const dt = new Date(year, month, d);
+    res.push({ ds, d, dayName: DAYS_AR[dt.getDay()], dow: dt.getDay(), entry: getDayEntry(state, ds), isToday: ds === today });
+  }
+  return res;
+}
+
+function isDateEligibleForRest(dateStr, entry) {
+  if (!entry || entry.status !== 'شغال') return false;
+  if (getDOW(dateStr) === 5)    return true;
+  if (entry.isManualHoliday)    return true;
+  return false;
+}
+
+function computeVacBalances(state, selYear, selMonth) {
+  const cy = selYear  !== undefined ? selYear  : state.currentYear;
+  const cm = selMonth !== undefined ? selMonth : state.currentMonth;
+  let prevM = cm - 1, prevY = cy;
+  if (prevM < 0) { prevM = 11; prevY = cy - 1; }
+
+  let vacRegularCount = 0, vacCompCount = 0, vacInDayCount = 0;
+  let vacCasualCount  = 0, earnedCompDaysInRange = 0, usedCompInRange = 0;
+
+  function inRange(dateStr) {
+    if (!dateStr) return false;
+    const [y, m] = dateStr.split('-').map(Number);
+    return (y === cy && m === cm + 1) || (y === prevY && m === prevM + 1);
+  }
+
+  for (const [ds, e] of Object.entries(state.yearDays)) {
+    const parts = ds.split('-').map(Number);
+    const entY  = parts[0], entM = parts[1];
+    const isSameYear = (entY === cy);
+
+    if (e.status === 'إجازة') {
+      if (e.vacType === 'بدل راحة') {
+        if (inRange(e.linkedDate)) usedCompInRange++;
+        if (isSameYear) vacCompCount++;
+      }
+      else if (e.vacType === 'راحة في الموعد') vacInDayCount++;
+      else if (e.vacType === 'عارضة')          { if (isSameYear) vacCasualCount++; }
+      else                                      { if (isSameYear) vacRegularCount++; }
+    } else if (e.status === 'شغال') {
+      if (getDOW(ds) === 5 || e.isManualHoliday) {
+        if (inRange(ds)) earnedCompDaysInRange++;
+      }
+    }
+  }
+
+  return {
+    regularBalance: 21 - vacRegularCount,
+    compBalance:    earnedCompDaysInRange - usedCompInRange,
+    casualBalance:  7  - vacCasualCount,
+    earnedComp:     earnedCompDaysInRange,
+    usedComp:       usedCompInRange,
+  };
+}
+
+function getEligibleCompDates(state, currentLinkedDate, refDateStr) {
+  const refDate = refDateStr ? new Date(refDateStr + 'T00:00:00') : new Date();
+  const curY = refDate.getFullYear(), curM = refDate.getMonth();
+  let prevM = curM - 1, prevY = curY;
+  if (prevM < 0) { prevM = 11; prevY = curY - 1; }
+
+  const linkedSet = new Set();
+  for (const [ds, e] of Object.entries(state.yearDays)) {
+    if (e.status === 'إجازة' && e.vacType === 'بدل راحة' && e.linkedDate)
+      linkedSet.add(e.linkedDate);
+  }
+  if (currentLinkedDate) linkedSet.delete(currentLinkedDate);
+
+  const eligible = [];
+  for (const [ds, e] of Object.entries(state.yearDays)) {
+    if (!isDateEligibleForRest(ds, e)) continue;
+    const [y, m] = ds.split('-').map(Number);
+    const isCurrentMonth = (y === curY  && m === curM  + 1);
+    const isPrevMonth    = (y === prevY && m === prevM + 1);
+    if (!isCurrentMonth && !isPrevMonth) continue;
+    if (linkedSet.has(ds)) continue;
+    eligible.push({ dateStr: ds, type: e.isManualHoliday ? 'عطلة رسمية' : 'جمعة' });
+  }
+  eligible.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+  return eligible;
+}
+
+function getCompLeaveForWorkedDay(state, workedDateStr) {
+  for (const [ds, e] of Object.entries(state.yearDays)) {
+    if (e.status === 'إجازة' && e.vacType === 'بدل راحة' && e.linkedDate === workedDateStr)
+      return { takenOn: ds, entry: e };
+  }
+  return null;
+}
+
+function getCompBalanceForMonth(state, selYear, selMonth) {
+  const cy = selYear  !== undefined ? selYear  : state.currentYear;
+  const cm = selMonth !== undefined ? selMonth : state.currentMonth;
+  let prevM = cm - 1, prevY = cy;
+  if (prevM < 0) { prevM = 11; prevY = cy - 1; }
+  let earned = 0, used = 0;
+  for (const [ds, e] of Object.entries(state.yearDays)) {
+    const [y, m] = ds.split('-').map(Number);
+    const isCurrentMonth = (y === cy   && m === cm   + 1);
+    const isPrevMonth    = (y === prevY && m === prevM + 1);
+    if (e.status === 'شغال' && (isCurrentMonth || isPrevMonth)) {
+      if (getDOW(ds) === 5 || e.isManualHoliday) earned++;
+    }
+    if (e.status === 'إجازة' && e.vacType === 'بدل راحة' && (isCurrentMonth || isPrevMonth))
+      used++;
+  }
+  return { earned, used, balance: earned - used };
+}
+
+async function hashPIN(pin) {
+  if (!pin) return '';
+  const enc = new TextEncoder().encode('wt_salt_' + pin);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function verifyPIN(input, stored) {
+  if (!stored) return true;
+  if (stored.length < 20) return input === stored;
+  const hashed = await hashPIN(input);
+  return hashed === stored;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  3. UI-RENDERER
+// ══════════════════════════════════════════════════════════════════
+const Renderer = (() => {
+  function buildList(container, items, buildFn) {
+    const frag = document.createDocumentFragment();
+    items.forEach(item => {
+      const el = buildFn(item);
+      if (el) frag.appendChild(el);
+    });
+    container.innerHTML = '';
+    container.appendChild(frag);
+  }
+  function patch(container, newHTML) { if (container) container.innerHTML = newHTML; }
+  function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  return { buildList, patch, setText };
+})();
+
+let _toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+const navStack = [];
+function openModal(buildFn, type) {
+  const root = document.getElementById('sheetRoot');
+  root.innerHTML = `<div class="sheet"><div class="sheet-handle"></div><div id="sheetContent"></div></div>`;
+  buildFn(document.getElementById('sheetContent'));
+  document.getElementById('overlay').classList.add('open');
+  history.pushState({ modal: type }, '');
+  navStack.push(type);
+}
+
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  navStack.pop();
+  state.pendingImg64 = null;
+  state.editingDate  = null;
+}
+
+const SECTION_MAP = {
+  work:  { el:'secWork',  nav:'navWork',  fab:'➕ تسجيل يوم',    topbarClass:'work-mode',  fabClass:'' },
+  vault: { el:'secVault', nav:'navVault', fab:'➕ ملاحظة جديدة', topbarClass:'vault-mode', fabClass:'vault-mode' }
+};
+
+function switchSection(sec, renderFns) {
+  if (!SECTION_MAP[sec]) return;
+  state.currentSection = sec;
+  const cfg = SECTION_MAP[sec];
+
+  document.getElementById('mainTopbar').className = 'topbar ' + cfg.topbarClass;
+  const fab = document.getElementById('fabBtn');
+  fab.className  = 'fab ' + cfg.fabClass;
+  fab.textContent = cfg.fab;
+
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById(cfg.el).classList.add('active');
+
+  document.querySelectorAll('.nav-tab').forEach(t => t.className = 'nav-tab');
+  document.getElementById(cfg.nav)?.classList.add(`active-${sec}`);
+
+  if (sec === 'work'  && renderFns.renderWork)  renderFns.renderWork();
+  if (sec === 'vault' && renderFns.renderVault) renderFns.renderVault();
+}
+
+function renderWorkMonths(onMonthClick) {
+  Renderer.patch(document.getElementById('workMonthStrip'),
+    MONTHS.map((m,i) => `<button class="mchip ${i===state.currentMonth?'sel-work':''}" data-month="${i}">${m}</button>`).join('')
+  );
+  document.getElementById('workMonthStrip')?.querySelectorAll('.mchip').forEach(btn =>
+    btn.addEventListener('click', () => onMonthClick(+btn.dataset.month))
+  );
+}
+
+function renderWorkStats() {
+  const days     = getMonthDays(state, state.currentYear, state.currentMonth);
+  const worked   = days.filter(d => d.entry && d.entry.status==='شغال').length;
+  const vac      = days.filter(d => d.entry && d.entry.status==='إجازة').length;
+  const balances = computeVacBalances(state, state.currentYear, state.currentMonth);
+  const compDetail = getCompBalanceForMonth(state, state.currentYear, state.currentMonth);
+
+  Renderer.patch(document.getElementById('workStats'), `
+    <div class="scard"><div class="sicon si-work">✅</div><div class="sinfo"><div class="snum c-work">${worked}</div><div class="slbl">أيام عمل</div></div></div>
+    <div class="scard"><div class="sicon si-blue">🏖️</div><div class="sinfo"><div class="snum c-blue">${vac}</div><div class="slbl">إجازات</div></div></div>
+    <div class="scard"><div class="sicon si-amber">📋</div><div class="sinfo"><div class="snum c-amber">${Math.max(0,balances.regularBalance)}</div><div class="slbl">رصيد اعتيادي</div></div></div>
+    <div class="scard" style="flex-direction:column;align-items:flex-start;gap:4px">
+      <div style="display:flex;align-items:center;gap:8px;width:100%">
+        <div class="sicon si-vault" style="flex-shrink:0">🔄</div>
+        <div class="sinfo">
+          <div class="snum" style="color:${balances.compBalance<0?'var(--expense)':balances.compBalance===0?'var(--text3)':'var(--cash)'}">
+            ${balances.compBalance}
+          </div>
+          <div class="slbl">رصيد بدل راحة</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:4px;padding-right:4px;font-size:11px;color:var(--text2)">
+        <span style="color:var(--primary);font-weight:800">+${compDetail.earned} مكتسب</span>
+        <span>·</span>
+        <span style="color:var(--expense);font-weight:800">−${compDetail.used} مستخدم</span>
+      </div>
+    </div>
+    <div class="scard"><div class="sicon si-vault">📆</div><div class="sinfo"><div class="snum" style="color:var(--secondary)">${Math.max(0,balances.casualBalance)}</div><div class="slbl">رصيد عارضة</div></div></div>
+  `);
+}
+
+function renderWorkChart(onBarClick) {
+  const vals   = MONTHS.map((_,m) => getMonthDays(state, state.currentYear, m).filter(d => d.entry && d.entry.status==='شغال').length);
+  const max    = Math.max(...vals, 1);
+  const chartEl = document.getElementById('workChart');
+  Renderer.buildList(chartEl, vals.map((v,m) => ({v,m})), ({v,m}) => {
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    col.addEventListener('click', () => onBarClick(m));
+    col.innerHTML = `<div class="bar work-bar${m===state.currentMonth?' act':''}" style="height:${Math.max(4,Math.round((v/max)*60))}px"></div><div class="bar-lbl">${MONTHS[m].slice(0,3)}</div>`;
+    return col;
+  });
+}
+
+function renderWorkFilters(onFilterClick) {
+  const baseFilters = [{k:'work',l:'✅ شغال'},{k:'vac',l:'🏖️ إجازة'},{k:'friday',l:'🕌 جمعة'},{k:'today',l:'📍 اليوم'}];
+  const shiftsSet   = new Set();
+  getMonthDays(state, state.currentYear, state.currentMonth).forEach(d => {
+    if (d.entry && d.entry.shift && d.entry.status==='شغال') shiftsSet.add(d.entry.shift.trim());
+  });
+  const shiftFilters = Array.from(shiftsSet).filter(s=>s).map(s => ({k:'shift:'+s, l:'🔄 '+s}));
+
+  Renderer.patch(document.getElementById('workFilters'),
+    [...baseFilters, ...shiftFilters].map(f =>
+      `<button class="fchip ${state.activeWorkFilters.includes(f.k)?'on':''}" data-filter="${f.k}">${f.l}</button>`
+    ).join('')
+  );
+  document.getElementById('workFilters')?.querySelectorAll('.fchip').forEach(btn =>
+    btn.addEventListener('click', () => onFilterClick(btn.dataset.filter))
+  );
+}
+
+function renderWorkList(onDayClick, onNoteClick) {
+  const days  = getMonthDays(state, state.currentYear, state.currentMonth);
+  let items   = days;
+
+  if (state.activeWorkFilters.includes('work'))   items = items.filter(d => d.entry && d.entry.status==='شغال');
+  if (state.activeWorkFilters.includes('vac'))    items = items.filter(d => d.entry && d.entry.status==='إجازة');
+  if (state.activeWorkFilters.includes('friday')) items = items.filter(d => d.dow === 5);
+  if (state.activeWorkFilters.includes('today'))  items = items.filter(d => d.isToday);
+  const activeShiftFilters = state.activeWorkFilters.filter(f => f.startsWith('shift:'));
+  if (activeShiftFilters.length > 0) {
+    const shiftValues = activeShiftFilters.map(f => f.replace('shift:',''));
+    items = items.filter(d => d.entry && d.entry.shift && shiftValues.includes(d.entry.shift.trim()));
+  }
+
+  const el = document.getElementById('workList');
+  if (!items.length) {
+    el.innerHTML = `<div class="empty-state"><div class="emoji">📅</div><div class="msg">لا توجد بيانات</div></div>`;
+    return;
+  }
+
+  Renderer.buildList(el, items, d => {
+    const e              = d.entry;
+    const hasNotes       = Object.values(state.notes).some(n => n.linkedDate===d.ds || n.date===d.ds);
+    const isFriday       = d.dow === 5;
+    const isManualHoliday= e && e.isManualHoliday;
+
+    let cls = 'dcard';
+    if (e) { if (e.status==='شغال') { cls += ' has-work'; if (isFriday) cls += ' friday-worked'; } else cls += ' has-vac'; }
+    if (d.isToday) cls += ' is-today';
+
+    let badge = '';
+    if (e) {
+      if (e.status === 'شغال') {
+        badge = `<span class="badge b-work">شغال</span>`;
+      } else {
+        const vacTypes = { 'بدل راحة':'b-comp', 'عارضة':'b-casual', 'راحة في الموعد':'b-rest' };
+        const badgeClass = vacTypes[e.vacType] || 'b-reg';
+        const badgeLabel = e.vacType || 'اعتيادي';
+        badge = `<span class="badge ${badgeClass}">${badgeLabel}</span>`;
+      }
+    }
+
+    let compBadge = '';
+    if (e && isDateEligibleForRest(d.ds, e)) {
+      const compInfo = getCompLeaveForWorkedDay(state, d.ds);
+      compBadge = compInfo
+        ? `<span class="comp-badge taken">🔗 مأخوذ ${compInfo.takenOn}</span>`
+        : `<span class="comp-badge avail">✓ متاح</span>`;
+    }
+
+    const icons = [];
+    if (hasNotes)      icons.push(`<span class="link-icon" data-jump-note="${d.ds}">📓</span>`);
+    if (e && state.imageDatesSet.has(d.ds)) icons.push(`<span class="link-icon">📷</span>`);
+
+    const div = document.createElement('div');
+    div.className = cls;
+    div.innerHTML = `
+      <div class="dnum">${d.d}</div>
+      <div class="dinfo">
+        <div class="drow1"><span class="dname">${d.dayName}</span><span class="ddate">${d.ds}</span></div>
+        <div class="drow2">
+          ${badge}${compBadge}
+          ${e&&e.shift?`<span class="badge" style="background:var(--surface2);color:var(--text2)">${escHtml(e.shift)}</span>`:''}
+          ${isManualHoliday?`<span class="badge b-cash">عطلة</span>`:''}
+          ${e&&e.vacType==='بدل راحة'&&e.linkedDate?`<span style="font-size:10px;color:var(--text3);margin-right:2px;font-weight:700">← ${e.linkedDate}</span>`:''}
+        </div>
+        ${e&&e.notes?`<div style="font-size:12px;color:var(--text2);margin-top:4px; font-weight:600">${escHtml(e.notes)}</div>`:''}
+        ${icons.length?`<div class="link-icons">${icons.join('')}</div>`:''}
+      </div>`;
+
+    div.addEventListener('click', e => {
+      if (e.target.dataset.jumpNote) { onNoteClick(e.target.dataset.jumpNote); return; }
+      onDayClick(d.ds);
+    });
+    return div;
+  });
+}
+
+function renderVault(onNoteClick, onReveal) {
+  const el   = document.getElementById('vaultList');
+  let list   = Object.values(state.notes).sort((a,b) => b.date.localeCompare(a.date));
+  if (state.currentVaultTab !== 'all')
+    list = list.filter(n => n.cat === state.currentVaultTab);
+
+  if (!list.length) {
+    el.innerHTML = `<div class="empty-state"><div class="emoji">📓</div><div class="msg">لا توجد ملاحظات</div><div class="sub">اضغط ➕ لإضافة ملاحظة</div></div>`;
+    return;
+  }
+
+  Renderer.buildList(el, list, n => {
+    const isSecret    = n.privacy === 'secret';
+    const catLabel    = n.cat==='personal'?'شخصي / سري':'عام / فني';
+    const badgeClass  = `nb-${n.cat}`;
+
+    const div = document.createElement('div');
+    div.className = `ncard ${isSecret?'secret':''}`;
+    div.id        = `note-${n.id}`;
+    div.innerHTML = `
+      ${isSecret?`<button class="secret-reveal-btn" data-reveal="${n.id}">👁 عرض</button>`:''}
+      <div class="ncard-inner">
+        <div class="ncard-main">
+          <div class="ncard-header">
+            <div class="ncat-dot dot-${n.cat}"></div>
+            <div class="ntitle-block">
+              <div class="ntitle">${escHtml(n.title)}</div>
+              <div class="ndate">${n.date}${n.linkedDate?` · مرتبط بـ${n.linkedDate}`:''}</div>
+              <div class="nbadges">
+                <span class="nbadge ${badgeClass}">${catLabel}</span>
+                ${isSecret?`<span class="nbadge nb-secret">🔐 سري</span>`:''}
+                ${n.hasImg?`<span class="nbadge" style="background:var(--secondary-l);color:var(--secondary-d)">📷 صورة</span>`:''}
+              </div>
+            </div>
+          </div>
+          <div class="ncontent">${escHtml(n.content)}</div>
+        </div>
+      </div>`;
+
+    div.addEventListener('click', e => {
+      if (e.target.dataset.reveal) { onReveal(e.target.dataset.reveal); return; }
+      onNoteClick(n.id);
+    });
+    return div;
+  });
+}
+
+function applyUserProfile() {
+  Renderer.setText('topbarName', state.userName);
+  document.title = 'سجل العمل الموحد — ' + state.userName;
+}
+
+function applyTheme(isDark) {
+  document.body.dataset.theme = isDark ? 'dark' : 'light';
+  Renderer.setText('themeBtn', isDark ? '☀️' : '🌙');
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  4. APP-LOGIC
+// ══════════════════════════════════════════════════════════════════
+
+async function init() {
+  await DB.open();
+  await DataService.loadAll(state);
+
+  const isDark = localStorage.getItem('wt_theme') === 'dark';
+  applyTheme(isDark);
+  applyUserProfile();
+  document.getElementById('yearDisplay').textContent = state.currentYear;
+
+  // توجيه افتراضي لقسم العمل
+  switchSection('work', { renderWork, renderVault: renderVaultSection });
+  bindGlobalEvents();
+}
+
+function renderWork() {
+  renderWorkMonths(m => { state.currentMonth = m; renderWork(); });
+  renderWorkStats();
+  renderWorkChart(m => { state.currentMonth = m; renderWork(); });
+  renderWorkFilters(toggleWorkFilter);
+  renderWorkList(openDaySheet, ds => {
+    state.currentVaultTab = 'all';
+    switchSection('vault', { renderVault: renderVaultSection });
+    setTimeout(() => document.getElementById(`note-${ds}`)?.scrollIntoView({behavior:'smooth'}), 300);
+  });
+}
+
+function renderVaultSection() {
+  renderVault(openNoteSheet, revealSecret);
+}
+
+function bindGlobalEvents() {
+  const renderFns = { renderWork, renderVault: renderVaultSection };
+  document.querySelectorAll('.nav-tab').forEach(btn =>
+    btn.addEventListener('click', () => switchSection(btn.dataset.section, renderFns))
+  );
+
+  document.getElementById('fabBtn')?.addEventListener('click', () => {
+    const sec = state.currentSection;
+    if (sec === 'work')  openDaySheet(todayStr());
+    if (sec === 'vault') openNewNoteSheet();
+  });
+
+  document.getElementById('prevYearBtn')?.addEventListener('click', () => changeYear(-1));
+  document.getElementById('nextYearBtn')?.addEventListener('click', () => changeYear(1));
+  document.getElementById('themeBtn')?.addEventListener('click', toggleTheme);
+  document.getElementById('backupBtn')?.addEventListener('click', openBackupSheet);
+  document.getElementById('statsBtn')?.addEventListener('click', openDeepStatsSheet);
+  document.getElementById('userBlock')?.addEventListener('click', openProfileSheet);
+
+  document.getElementById('overlay')?.addEventListener('click', e => {
+    if (e.target === document.getElementById('overlay')) closeModal();
+  });
+
+  document.querySelectorAll('.vtab').forEach(btn =>
+    btn.addEventListener('click', () => {
+      state.currentVaultTab = btn.dataset.tab;
+      document.querySelectorAll('.vtab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      renderVaultSection();
+    })
+  );
+
+  document.getElementById('hiddenFileInput')?.addEventListener('change', e => {
+    handleImageUpload(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  document.getElementById('hiddenImportInput')?.addEventListener('change', e => {
+    handleImportFile(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  window.addEventListener('popstate', () => {
+    const overlay = document.getElementById('overlay');
+    if (overlay.classList.contains('open')) closeModal();
+  });
+}
+
+async function changeYear(delta) {
+  state.currentYear += delta;
+  document.getElementById('yearDisplay').textContent = state.currentYear;
+  await DataService.loadAll(state);
+  if (state.currentSection === 'work')  renderWork();
+  if (state.currentSection === 'vault') renderVaultSection();
+}
+
+function toggleTheme() {
+  const isDark = document.body.dataset.theme === 'dark';
+  applyTheme(!isDark);
+  localStorage.setItem('wt_theme', !isDark ? 'dark' : 'light');
+}
+
+function toggleWorkFilter(key) {
+  const arr = state.activeWorkFilters;
+  const idx = arr.indexOf(key);
+  if (idx > -1) arr.splice(idx, 1); else arr.push(key);
+  state.activeWorkFilters = [...arr];
+  renderWorkFilters(toggleWorkFilter);
+  renderWorkList(openDaySheet);
+}
+
+// ══════════════════════════════════════════════
+//  SHEETS
+// ══════════════════════════════════════════════
+
+function openDaySheet(ds) {
+  state.editingDate  = ds;
+  state.pendingImg64 = null;
+
+  openModal(async container => {
+    const e        = state.yearDays[ds] || {};
+    const imgB64   = await DataService.getWorkImage(state, ds);
+    state.pendingImg64 = imgB64 || null;
+    const friday   = getDOW(ds) === 5;
+    const holiday  = isHoliday(ds);
+    const dow      = DAYS_AR[getDOW(ds)];
+    const eligDates = getEligibleCompDates(state, e.linkedDate||null, ds);
+
+    container.innerHTML = `
+      <div class="sheet-title">📅 ${dow} — ${ds}</div>
+      ${friday?'<div style="font-size:13px;color:var(--cash);margin-bottom:12px;font-weight:800">🕌 يوم جمعة — إن عمل يُحتسب بدل راحة</div>':''}
+      ${holiday?'<div class="holiday-note show">🎉 عطلة رسمية</div>':''}
+      
+      <div class="fg"><div class="flbl">الحالة</div>
+        <div class="btn-grid">
+          <button class="gbtn ${e.status==='شغال'?'sel-work':''}" data-status="شغال">✅ شغال</button>
+          <button class="gbtn ${e.status==='إجازة'?'sel-vac':''}" data-status="إجازة">🏖️ إجازة</button>
+        </div>
+      </div>
+      
+      <div id="workFields" style="${e.status!=='إجازة'?'':'display:none'}">
+        <div class="fg"><div class="flbl">وردية</div>
+          <div class="btn-grid three">
+            ${['وردية نهارية','وردية ليلية','خلو'].map(s => `<button class="gbtn ${e.shift===s?'sel-work':''}" data-shift="${s}">${s}</button>`).join('')}
+          </div>
+        </div>
+        <div class="fg" id="manualHolidayFg">
+          <div class="toggle-row">
+            <input type="checkbox" id="manualHolidayChk" ${e.isManualHoliday?'checked':''}>
+            <label class="toggle-lbl" for="manualHolidayChk">🎉 عطلة رسمية (عمل في عطلة)</label>
+          </div>
+        </div>
+      </div>
+      
+      <div id="vacFields" style="${e.status==='إجازة'?'':'display:none'}">
+        <div class="fg"><div class="flbl">نوع الإجازة</div>
+          <div class="btn-grid">
+            ${['اعتيادي','عارضة','بدل راحة','راحة في الموعد'].map(t =>
+              `<button class="gbtn ${e.vacType===t?'sel-vac':''}" data-vactype="${t}">${t}</button>`
+            ).join('')}
+          </div>
+        </div>
+        <div id="compLinkField" style="${e.vacType==='بدل راحة'?'':'display:none'}">
+          <div class="fg"><div class="flbl">ربط بيوم عمل (جمعة/عطلة)</div>
+            <div class="comp-list" id="compList">
+              ${eligDates.length
+                ? eligDates.map(d => `<div class="comp-item ${e.linkedDate===d.dateStr?'sel':''}" data-linked="${d.dateStr}">${d.type}: ${d.dateStr}</div>`).join('')
+                : '<div style="font-size:12px;color:var(--text3);padding:6px">لا توجد أيام مؤهلة في هذا الشهر والسابق</div>'
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="fg">
+        <div class="flbl">صورة الحضور</div>
+        <div class="img-zone ${imgB64?'filled':''}" id="imgZone">
+          ${imgB64 ? `<img src="${imgB64}">` : '📷 اضغط لإضافة صورة'}
+        </div>
+        ${imgB64 ? `
+        <div class="img-row">
+            <button class="img-btn dl" id="dlImgBtn">⬇️ تحميل</button>
+            <button class="img-btn" id="changeImgBtn">🔄 تغيير</button>
+            <button class="img-btn del" id="delImgBtn">🗑 حذف</button>
+        </div>` : ''}
+      </div>
+      
+      <div class="fg">
+        <label class="flbl" for="dayNotes">ملاحظات</label>
+        <textarea class="finp" id="dayNotes" rows="2" placeholder="أي ملاحظات...">${escHtml(e.notes||'')}</textarea>
+      </div>
+      
+      <div class="sheet-actions">
+        ${e.status ? `<button class="btn-danger" id="deleteDayBtn">🗑</button>` : ''}
+        <button class="btn-cancel" id="cancelDayBtn">إلغاء</button>
+        <button class="btn-save" id="saveDayBtn">حفظ</button>
+      </div>`;
+
+    const form    = { status: e.status||'', shift: e.shift||'', vacType: e.vacType||'', linkedDate: e.linkedDate||'' };
+
+    container.querySelectorAll('[data-status]').forEach(btn => btn.addEventListener('click', () => {
+      form.status = btn.dataset.status;
+      container.querySelectorAll('[data-status]').forEach(b => b.className = 'gbtn');
+      btn.classList.add(form.status==='شغال' ? 'sel-work' : 'sel-vac');
+      container.querySelector('#workFields').style.display = form.status === 'شغال' ? '' : 'none';
+      container.querySelector('#vacFields').style.display  = form.status === 'إجازة' ? '' : 'none';
+    }));
+
+    container.querySelectorAll('[data-shift]').forEach(btn => btn.addEventListener('click', () => {
+      form.shift = btn.dataset.shift;
+      container.querySelectorAll('[data-shift]').forEach(b => { b.className = 'gbtn'; });
+      btn.classList.add('sel-work');
+    }));
+
+    container.querySelectorAll('[data-vactype]').forEach(btn => btn.addEventListener('click', () => {
+      form.vacType = btn.dataset.vactype;
+      container.querySelectorAll('[data-vactype]').forEach(b => b.className = 'gbtn');
+      btn.classList.add('sel-vac');
+      const compField = container.querySelector('#compLinkField');
+      if (compField) compField.style.display = form.vacType === 'بدل راحة' ? '' : 'none';
+    }));
+
+    container.querySelector('#compList')?.querySelectorAll('.comp-item').forEach(btn => btn.addEventListener('click', () => {
+      form.linkedDate = form.linkedDate === btn.dataset.linked ? '' : btn.dataset.linked;
+      container.querySelector('#compList').querySelectorAll('.comp-item').forEach(b => b.classList.remove('sel'));
+      if (form.linkedDate) btn.classList.add('sel');
+    }));
+
+    const setImgZone = (b64) => {
+      state.pendingImg64 = b64;
+      const zone = container.querySelector('#imgZone');
+      if (zone) zone.innerHTML = b64 ? `<img src="${b64}">` : '📷 اضغط لإضافة صورة';
+      if (zone) zone.classList.toggle('filled', !!b64);
+      // تجديد الأزرار عند الإضافة
+      if (b64 && !container.querySelector('#dlImgBtn')) {
+         const row = document.createElement('div');
+         row.className = 'img-row';
+         row.innerHTML = `<button class="img-btn dl" id="dlImgBtn">⬇️ تحميل</button><button class="img-btn" id="changeImgBtn">🔄 تغيير</button><button class="img-btn del" id="delImgBtn">🗑 حذف</button>`;
+         container.querySelector('#imgZone').after(row);
+         bindImgButtons(row);
+      } else if (!b64) {
+         container.querySelector('.img-row')?.remove();
+      }
+    };
+
+    function bindImgButtons(parent) {
+      parent.querySelector('#changeImgBtn')?.addEventListener('click', () => document.getElementById('hiddenFileInput').click());
+      parent.querySelector('#delImgBtn')?.addEventListener('click', () => setImgZone(null));
+      parent.querySelector('#dlImgBtn')?.addEventListener('click', () => {
+        if (!state.pendingImg64) return;
+        const a = document.createElement('a');
+        a.href = state.pendingImg64;
+        a.download = `work_attendance_${ds}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        toast('بدأ التحميل ⬇️');
+      });
+    }
+
+    container.querySelector('#imgZone')?.addEventListener('click', () => {
+        if (!state.pendingImg64) document.getElementById('hiddenFileInput').click();
+    });
+    if (imgB64) bindImgButtons(container);
+    window._pendingImgCb = b64 => setImgZone(b64);
+
+    container.querySelector('#deleteDayBtn')?.addEventListener('click', async () => {
+      delete state.yearDays[ds];
+      await DataService.saveWorkData(state);
+      await DataService.saveWorkImage(state, ds, null);
+      closeModal(); renderWork();
+      toast('تم الحذف');
+    });
+
+    container.querySelector('#saveDayBtn')?.addEventListener('click', async () => {
+      if (!form.status) { toast('اختر الحالة'); return; }
+      const isHolidayManual = form.status==='شغال' && (container.querySelector('#manualHolidayChk')?.checked || false);
+      state.yearDays[ds] = {
+        status: form.status,
+        ...(form.status==='شغال' ? { shift: form.shift, isManualHoliday: isHolidayManual } : {}),
+        ...(form.status==='إجازة' ? { vacType: form.vacType, linkedDate: form.linkedDate||'' } : {}),
+        notes: container.querySelector('#dayNotes')?.value?.trim() || '',
+      };
+      await DataService.saveWorkData(state);
+      await DataService.saveWorkImage(state, ds, state.pendingImg64);
+      closeModal(); renderWork();
+      toast('تم الحفظ ✅');
+    });
+
+    container.querySelector('#cancelDayBtn')?.addEventListener('click', closeModal);
+  }, 'day');
+}
+
+function openNoteSheet(noteId) {
+  const existing = noteId ? state.notes[noteId] : null;
+
+  openModal(async container => {
+    const imgB64 = existing?.hasImg ? await DB.get('noteStore', `nimg_${existing.id}`) : null;
+    state.pendingImg64 = imgB64 || null;
+
+    container.innerHTML = `
+      <div class="sheet-title">${existing?'✏️ تعديل ملاحظة':'📓 ملاحظة جديدة'}</div>
+      <div class="fg"><div class="flbl">الفئة</div>
+        <div class="btn-grid">
+          ${[{id:'personal',l:'🔐 شخصي'},{id:'art',l:'🎨 عام / فني'}].map(c =>
+            `<button class="gbtn ${existing?.cat===c.id || (!existing && c.id==='personal') ?'sel-vault':''}" data-cat="${c.id}">${c.l}</button>`
+          ).join('')}
+        </div>
+      </div>
+      <div class="fg">
+        <label class="flbl" for="noteTitle">العنوان</label>
+        <input class="finp vault" id="noteTitle" placeholder="عنوان الملاحظة..." value="${escHtml(existing?.title||'')}">
+      </div>
+      <div class="fg">
+        <label class="flbl" for="noteDate">التاريخ / الموعد</label>
+        <input class="finp vault" id="noteDate" type="date" value="${existing?.date||todayStr()}">
+      </div>
+      <div class="fg">
+        <label class="flbl" for="noteContent">المحتوى</label>
+        <textarea class="finp vault" id="noteContent" rows="4" placeholder="اكتب ملاحظتك...">${escHtml(existing?.content||'')}</textarea>
+      </div>
+      <div class="fg">
+        <label class="flbl" for="noteLinked">ربط بتاريخ عمل (اختياري)</label>
+        <input class="finp vault" id="noteLinked" type="date" value="${existing?.linkedDate||''}">
+      </div>
+      <div class="fg">
+        <div class="toggle-row">
+          <input type="checkbox" id="noteSecretChk" ${existing?.privacy==='secret'?'checked':''}>
+          <label class="toggle-lbl" for="noteSecretChk">🔐 سري (يحتاج PIN)</label>
+        </div>
+      </div>
+      <div class="fg">
+        <div class="flbl">صورة مرفقة</div>
+        <div class="img-zone ${imgB64?'filled':''}" id="noteImgZone">
+          ${imgB64 ? `<img src="${imgB64}">` : '📷 اضغط لإضافة صورة'}
+        </div>
+      </div>
+      <div class="sheet-actions">
+        ${existing ? `<button class="btn-danger" id="deleteNoteBtn">🗑</button>` : ''}
+        <button class="btn-cancel" id="cancelNoteBtn">إلغاء</button>
+        <button class="btn-save vault" id="saveNoteBtn">حفظ</button>
+      </div>`;
+
+    const form = { cat: existing?.cat || 'personal' };
+
+    container.querySelectorAll('[data-cat]').forEach(btn => btn.addEventListener('click', () => {
+      form.cat = btn.dataset.cat;
+      container.querySelectorAll('[data-cat]').forEach(b => b.className = 'gbtn');
+      btn.classList.add('sel-vault');
+    }));
+
+    const setNoteImg = b64 => {
+      state.pendingImg64 = b64;
+      const zone = container.querySelector('#noteImgZone');
+      if (zone) { zone.innerHTML = b64 ? `<img src="${b64}">` : '📷 اضغط لإضافة صورة'; zone.classList.toggle('filled', !!b64); }
+    };
+    container.querySelector('#noteImgZone')?.addEventListener('click', () => document.getElementById('hiddenFileInput').click());
+    window._pendingImgCb = b64 => setNoteImg(b64);
+
+    container.querySelector('#deleteNoteBtn')?.addEventListener('click', async () => {
+      if (existing) {
+        delete state.notes[existing.id];
+        await DB.del('noteStore', `nimg_${existing.id}`);
+        await DataService.saveNotes(state);
+      }
+      closeModal(); renderVaultSection();
+      toast('تم الحذف');
+    });
+
+    container.querySelector('#saveNoteBtn')?.addEventListener('click', async () => {
+      const title   = container.querySelector('#noteTitle')?.value?.trim();
+      const content = container.querySelector('#noteContent')?.value?.trim();
+      const date    = container.querySelector('#noteDate')?.value || todayStr();
+      if (!title) { toast('أدخل العنوان'); return; }
+
+      const note = {
+        id:         existing?.id || uniqId(),
+        cat:        form.cat,
+        title,
+        content:    content || '',
+        date,
+        linkedDate: container.querySelector('#noteLinked')?.value || '',
+        privacy:    container.querySelector('#noteSecretChk')?.checked ? 'secret' : 'public',
+        hasImg:     !!state.pendingImg64
+      };
+
+      state.notes[note.id] = note;
+      await DataService.saveNotes(state);
+      if (state.pendingImg64 !== undefined)
+        await DB.set('noteStore', `nimg_${note.id}`, state.pendingImg64);
+      closeModal(); renderVaultSection();
+      toast('تم الحفظ ✅');
+    });
+
+    container.querySelector('#cancelNoteBtn')?.addEventListener('click', closeModal);
+  }, 'note');
+}
+
+function openNewNoteSheet() { openNoteSheet(null); }
+
+function openProfileSheet() {
+  openModal(container => {
+    container.innerHTML = `
+      <div class="sheet-title">👤 الملف والمقاييس</div>
+      <div class="fg"><label class="flbl" for="profileName">الاسم</label>
+        <input class="finp" id="profileName" value="${escHtml(state.userName)}"></div>
+      <div class="fg"><label class="flbl" for="profileId">أية بيانات إضافية (اختياري)</label>
+        <input class="finp" id="profileId" value="${escHtml(state.userId)}"></div>
+      <div class="fg"><label class="flbl" for="profilePIN">رمز PIN للملاحظات السرية</label>
+        <input class="finp" id="profilePIN" type="password" placeholder="اتركه فارغاً لإلغائه"></div>
+      <div class="sheet-actions">
+        <button class="btn-cancel" id="cancelProfileBtn">إلغاء</button>
+        <button class="btn-save" id="saveProfileBtn">حفظ</button>
+      </div>`;
+
+    container.querySelector('#cancelProfileBtn')?.addEventListener('click', closeModal);
+    container.querySelector('#saveProfileBtn')?.addEventListener('click', async () => {
+      const name = container.querySelector('#profileName')?.value?.trim();
+      const uid  = container.querySelector('#profileId')?.value?.trim();
+      const pin  = container.querySelector('#profilePIN')?.value?.trim();
+
+      if (name) { state.userName = name; localStorage.setItem('wt_name', name); }
+      if (uid)  { state.userId   = uid;  localStorage.setItem('wt_id',   uid);  }
+
+      if (pin) state.settings.PIN = await hashPIN(pin);
+      else if (pin === '') state.settings.PIN = '';
+      state.storedPIN = state.settings.PIN || '';
+
+      await DataService.saveSettings(state);
+      applyUserProfile(); closeModal();
+      toast('تم الحفظ ✅');
+    });
+  }, 'profile');
+}
+
+function openBackupSheet() {
+  openModal(container => {
+    container.innerHTML = `
+      <div class="sheet-title">🔗 النسخ الاحتياطي</div>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+        <button class="btn-save" id="exportBtn">📤 تصدير كملف JSON</button>
+        <button class="btn-save vault" id="importBtn">📥 استيراد من JSON</button>
+        <button class="btn-danger" style="padding:14px;border-radius:var(--radius-s);font-size:14px;font-weight:800" id="clearAllBtn">🗑 مسح كل البيانات</button>
+      </div>
+      <div class="sheet-actions" style="border-top:none">
+        <button class="btn-cancel" id="cancelBackupBtn" style="flex:1">إغلاق</button>
+      </div>`;
+
+    container.querySelector('#exportBtn')?.addEventListener('click', exportData);
+    container.querySelector('#importBtn')?.addEventListener('click', () => document.getElementById('hiddenImportInput')?.click());
+    container.querySelector('#clearAllBtn')?.addEventListener('click', confirmClearAll);
+    container.querySelector('#cancelBackupBtn')?.addEventListener('click', closeModal);
+  }, 'backup');
+}
+
+async function exportData() {
+  toast('جارٍ تجهيز النسخة الاحتياطية…');
+  try {
+    const [workImgsRaw, noteImgsRaw] = await Promise.all([
+      DB.getAll('workImages'), DB.getAll('noteStore')
+    ]);
+
+    const workImages = {};
+    workImgsRaw.forEach(r => { workImages[r.key] = r.value; });
+
+    const noteImages = {};
+    noteImgsRaw.forEach(r => { if (r.key && r.key.startsWith('nimg_')) noteImages[r.key] = r.value; });
+
+    const data = {
+      v: 3, exportDate: new Date().toISOString(),
+      userName: state.userName, userId: state.userId,
+      yearDays: state.yearDays, notes: state.notes, settings: state.settings,
+      workImages, noteImages,
+    };
+
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `work_backup_${todayStr()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('تم التصدير ✅');
+  } catch (err) {
+    toast('فشل التصدير ❌');
+  }
+}
+
+async function handleImportFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+
+    const yearDaysData = data.yearDays || data.days || null;
+    if (yearDaysData)    { state.yearDays    = yearDaysData;     await DataService.saveWorkData(state); }
+    if (data.notes)      { state.notes       = data.notes;       await DataService.saveNotes(state);    }
+    if (data.settings)   { state.settings    = data.settings;    await DataService.saveSettings(state); }
+    if (data.userName)   { state.userName    = data.userName; localStorage.setItem('wt_name', data.userName); }
+    if (data.userId)     { state.userId      = data.userId;   localStorage.setItem('wt_id',   data.userId);   }
+
+    const imgSaves = [];
+    if (data.workImages) Object.entries(data.workImages).forEach(([key, val]) => { if (val) imgSaves.push(DB.set('workImages', key, val)); });
+    if (data.noteImages) Object.entries(data.noteImages).forEach(([key, val]) => { if (val) imgSaves.push(DB.set('noteStore', key, val)); });
+    
+    if (imgSaves.length) await Promise.all(imgSaves);
+
+    if (data.workImages) {
+      state.imageDatesSet = new Set(
+        Object.keys(data.workImages).filter(k => k.startsWith(`img_${state.currentYear}_`)).map(k => k.replace(`img_${state.currentYear}_`, ''))
+      );
+    }
+
+    applyUserProfile(); closeModal(); 
+    if (state.currentSection === 'work') renderWork();
+    else if (state.currentSection === 'vault') renderVaultSection();
+    toast('تم الاستيراد ✅');
+  } catch (err) {
+    toast('فشل الاستيراد — تأكد من صحة الملف');
+  }
+}
+
+function confirmClearAll() {
+  openModal(container => {
+    container.innerHTML = `
+      <div class="sheet-title">⚠️ تحذير</div>
+      <div style="font-size:14px;color:var(--text2);margin-bottom:20px;font-weight:700">سيتم مسح كل البيانات بشكل نهائي. هذا الإجراء لا يمكن التراجع عنه!</div>
+      <div class="sheet-actions">
+        <button class="btn-cancel" id="cancelClearBtn">إلغاء</button>
+        <button class="btn-danger" style="flex:2;padding:14px;border-radius:var(--radius-s);font-size:14px;font-weight:800" id="confirmClearBtn">🗑 مسح الكل</button>
+      </div>`;
+    container.querySelector('#cancelClearBtn')?.addEventListener('click', closeModal);
+    container.querySelector('#confirmClearBtn')?.addEventListener('click', async () => {
+      state.yearDays = {}; state.notes = {};
+      await DataService.saveWorkData(state); await DataService.saveNotes(state);
+      closeModal(); 
+      if (state.currentSection === 'work') renderWork();
+      else if (state.currentSection === 'vault') renderVaultSection();
+      toast('تم المسح');
+    });
+  }, 'clear');
+}
+
+function openDeepStatsSheet() {
+  openModal(container => {
+    const workedDays = Object.entries(state.yearDays).filter(([,e]) => e.status==='شغال');
+    const vacDays    = Object.entries(state.yearDays).filter(([,e]) => e.status==='إجازة');
+    const balances  = computeVacBalances(state);
+    const fridaysWorked = workedDays.filter(([ds]) => getDOW(ds)===5).length;
+
+    container.innerHTML = `
+      <div class="sheet-title">📊 إحصائيات ${state.currentYear}</div>
+      <div class="deep-stats-grid">
+        <div class="ds-card"><div class="ds-val" style="color:var(--primary)">${workedDays.length}</div><div class="ds-lbl">يوم عمل</div></div>
+        <div class="ds-card"><div class="ds-val" style="color:#2563eb">${vacDays.length}</div><div class="ds-lbl">يوم إجازة</div></div>
+        <div class="ds-card"><div class="ds-val" style="color:var(--cash)">${fridaysWorked}</div><div class="ds-lbl">جمعة عمل</div></div>
+      </div>
+      <div style="font-size:14px;font-weight:800;color:var(--text2);margin:20px 0 10px">🏖️ أرصدة الإجازات</div>
+      <div class="deep-stats-grid">
+        <div class="ds-card"><div class="ds-val" style="color:var(--primary)">${Math.max(0,balances.regularBalance)}</div><div class="ds-lbl">اعتيادي</div></div>
+        <div class="ds-card"><div class="ds-val" style="color:var(--cash)">${balances.compBalance}</div><div class="ds-lbl">بدل راحة</div></div>
+        <div class="ds-card"><div class="ds-val" style="color:var(--secondary)">${Math.max(0,balances.casualBalance)}</div><div class="ds-lbl">عارضة</div></div>
+      </div>
+      <div class="sheet-actions" style="border-top:none;margin-top:20px">
+        <button class="btn-cancel" id="closeStatsBtn" style="flex:1">إغلاق</button>
+      </div>`;
+
+    container.querySelector('#closeStatsBtn')?.addEventListener('click', closeModal);
+  }, 'stats');
+}
+
+function revealSecret(noteId) {
+  if (!state.storedPIN) {
+    document.getElementById(`note-${noteId}`)?.classList.add('revealed');
+    return;
+  }
+  openModal(container => {
+    let pinInput = '';
+    container.innerHTML = `
+      <div class="sheet-title">🔐 أدخل رمز PIN</div>
+      <div class="pin-display" id="pinDisplay">• • • •</div>
+      <div class="pin-grid">
+        ${[1,2,3,4,5,6,7,8,9,'','0','⌫'].map(k =>
+          `<button class="pin-btn" data-pin="${k}">${k}</button>`
+        ).join('')}
+      </div>
+      <div class="sheet-actions" style="border-top:none;margin-top:16px">
+        <button class="btn-cancel" id="cancelPinBtn" style="flex:1">إلغاء</button>
+      </div>`;
+
+    container.querySelectorAll('.pin-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const k = btn.dataset.pin;
+      if (k === '⌫') pinInput = pinInput.slice(0,-1);
+      else if (k !== '' && pinInput.length < 6) pinInput += k;
+      container.querySelector('#pinDisplay').textContent = '•'.repeat(pinInput.length) || '• • • •';
+      if (pinInput.length >= 4) {
+        const ok = await verifyPIN(pinInput, state.storedPIN);
+        if (ok) {
+          closeModal();
+          document.getElementById(`note-${noteId}`)?.classList.add('revealed');
+        } else if (pinInput.length >= 6) {
+          toast('رمز خاطئ ❌'); pinInput = '';
+          container.querySelector('#pinDisplay').textContent = '• • • •';
+        }
+      }
+    }));
+    container.querySelector('#cancelPinBtn')?.addEventListener('click', closeModal);
+  }, 'pin');
+}
+
+function handleImageUpload(file) {
+  if (!file || !window._pendingImgCb) return;
+  const MAX_W = 800;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const scale  = img.width > MAX_W ? MAX_W/img.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width  = img.width  * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      window._pendingImgCb(canvas.toDataURL('image/jpeg', 0.75));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+
+(function fixViewportHeight() {
+  function setVH() {
+    document.documentElement.style.setProperty('--real-vh', `${window.screen.height}px`);
+  }
+  setVH();
+  window.addEventListener('orientationchange', () => setTimeout(setVH, 300));
+})();
+  </script>
+</body>
+</html>
