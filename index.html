@@ -477,50 +477,61 @@ const Sync = (() => {
     catch (e) { localStorage.setItem(DIRTY, '1'); }
   }
 
+  async function getDoc(id) {
+    const r = await tfetch(url(id));
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    return JSON.parse(j.fields.v.stringValue);
+  }
   // Local data is never discarded: a failed or empty pull changes nothing, and
   // day/note maps are merged (server wins on the same day unless this device has unsent changes).
+  // Small docs (days, notes, settings) are fetched first; photos follow in the background, one by one.
   async function run(db) {
     if (!readKey()) return;
     try {
-      const remote = [];
-      let token = '';
-      do {
-        const r = await tfetch(url() + '?pageSize=100' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
-        if (!r.ok) throw new Error(r.status);
-        const j = await r.json();
-        for (const d of (j.documents || [])) {
-          const id = decodeURIComponent(d.name.split('/').pop());
-          const i = id.indexOf('~');
-          if (i < 0) continue;
-          const store = id.slice(0, i), key = id.slice(i + 1);
-          if (!db.STORES.includes(store)) continue;
-          remote.push([store, key, JSON.parse(d.fields.v.stringValue)]);
-        }
-        token = j.nextPageToken || '';
-      } while (token);
+      const yr = String(new Date().getFullYear());
+      const core = [['yearlyDays', 'days_' + yr], ['noteStore', 'notes'], ['settingsStore', 'appSettings']];
+      const got = await Promise.all(core.map(([s, k]) => getDoc(docId(s, k))));
       ready = true;
       const dirty = !!localStorage.getItem(DIRTY);
-      const toPush = [];
-      const seen = new Set();
-      for (const [store, key, rv] of remote) {
-        seen.add(store + '~' + key);
-        const lv = await db.get(store, key);
+      for (let i = 0; i < core.length; i++) {
+        const [store, key] = core[i], rv = got[i], lv = await db.get(store, key);
+        if (rv == null) { if (lv != null) await push(store, key, lv); continue; }
         let val = rv;
-        if (isMap(rv) && isMap(lv) && (store === 'yearlyDays' || (store === 'noteStore' && key === 'notes'))) {
+        if (isMap(rv) && isMap(lv) && store !== 'settingsStore') {
           val = dirty ? Object.assign({}, rv, lv) : Object.assign({}, lv, rv);
-          if (JSON.stringify(val) !== JSON.stringify(rv)) toPush.push([store, key, val]);
-        } else if (dirty && lv != null) {
-          val = lv; toPush.push([store, key, val]);
-        }
+          if (JSON.stringify(val) !== JSON.stringify(rv)) await push(store, key, val);
+        } else if (dirty && lv != null) { val = lv; await push(store, key, val); }
         await db.rawSet(store, key, val);
       }
-      // local items the server does not have yet go up
-      for (const st of db.STORES) for (const row of await db.getAll(st)) {
-        if (!seen.has(st + '~' + row.key)) toPush.push([st, row.key, row.value]);
-      }
-      for (const [st, k, v] of toPush) await push(st, k, v);
       localStorage.removeItem(DIRTY);
-    } catch (e) { console.warn('sync failed, working offline', e); }
+    } catch (e) { console.warn('sync failed, working offline', e); return; }
+    syncPhotos(db);
+  }
+  async function syncPhotos(db) {
+    try {
+      const names = new Set();
+      let token = '';
+      do {
+        const r = await tfetch(url() + '?pageSize=300&mask.fieldPaths=none' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        for (const d of (j.documents || [])) names.add(decodeURIComponent(d.name.split('/').pop()));
+        token = j.nextPageToken || '';
+      } while (token);
+      for (const id of names) {
+        const i = id.indexOf('~'); const store = id.slice(0, i), key = id.slice(i + 1);
+        if (store !== 'workImages' && !(store === 'noteStore' && key.startsWith('nimg_'))) continue;
+        if (await db.get(store, key) != null) continue;
+        const v = await getDoc(id);
+        if (v != null) await db.rawSet(store, key, v);
+      }
+      for (const st of ['workImages', 'noteStore']) for (const row of await db.getAll(st)) {
+        if (st === 'noteStore' && !String(row.key).startsWith('nimg_')) continue;
+        if (!names.has(st + '~' + row.key)) await push(st, row.key, row.value);
+      }
+    } catch (e) { console.warn('photo sync failed', e); }
   }
   return { run, push, remove };
 })();
