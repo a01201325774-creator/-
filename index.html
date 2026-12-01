@@ -432,6 +432,75 @@ button {cursor:pointer;}
 // ══════════════════════════════════════════════════════════════════
 //  1. DB-SERVICE
 // ══════════════════════════════════════════════════════════════════
+// ══════════════════════════════════════════════════════════════════
+//  SHARED SERVER SYNC (Firestore REST). IndexedDB stays as the offline cache.
+//  Data lives under vaults/<secret key>/kv/<store>~<key>. The secret key is
+//  never in this repo: it is entered once (or opened via a #key=... link)
+//  and kept in this browser's localStorage.
+// ══════════════════════════════════════════════════════════════════
+const Sync = (() => {
+  const BASE = 'https://firestore.googleapis.com/v1/projects/worklog-saied/databases/(default)/documents/vaults/';
+  let vid = null;
+  const DIRTY = 'wt_sync_dirty';
+
+  function readKey() {
+    const m = location.hash.match(/key=([A-Za-z0-9_-]{16,})/);
+    if (m) {
+      localStorage.setItem('wt_vault', m[1]);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    vid = localStorage.getItem('wt_vault');
+    if (!vid) {
+      const k = (prompt('أدخل مفتاح المزامنة (أو اتركه فاضي للعمل على الجهاز فقط):') || '').trim();
+      if (/^[A-Za-z0-9_-]{16,}$/.test(k)) { vid = k; localStorage.setItem('wt_vault', k); }
+    }
+    return vid;
+  }
+  const url = (id) => BASE + vid + '/kv' + (id ? '/' + encodeURIComponent(id) : '');
+  const docId = (store, key) => store + '~' + key;
+
+  async function push(store, key, value) {
+    if (!vid) return;
+    try {
+      const r = await fetch(url(docId(store, key)), { method: 'PATCH', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ fields: { v: { stringValue: JSON.stringify(value === undefined ? null : value) } } }) });
+      if (!r.ok) throw new Error(r.status);
+    } catch (e) { localStorage.setItem(DIRTY, '1'); }
+  }
+  async function remove(store, key) {
+    if (!vid) return;
+    try { const r = await fetch(url(docId(store, key)), { method: 'DELETE' }); if (!r.ok) throw new Error(r.status); }
+    catch (e) { localStorage.setItem(DIRTY, '1'); }
+  }
+
+  async function run(db) {
+    if (!readKey()) return;
+    try {
+      if (localStorage.getItem(DIRTY)) {
+        for (const st of db.STORES) for (const row of await db.getAll(st)) await push(st, row.key, row.value);
+        if (!localStorage.getItem(DIRTY)) { /* cleared below */ }
+        localStorage.removeItem(DIRTY);
+      }
+      let token = '';
+      do {
+        const r = await fetch(url() + '?pageSize=100' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        for (const d of (j.documents || [])) {
+          const id = decodeURIComponent(d.name.split('/').pop());
+          const i = id.indexOf('~');
+          if (i < 0) continue;
+          const store = id.slice(0, i), key = id.slice(i + 1);
+          if (!db.STORES.includes(store)) continue;
+          await db.rawSet(store, key, JSON.parse(d.fields.v.stringValue));
+        }
+        token = j.nextPageToken || '';
+      } while (token);
+    } catch (e) { console.warn('sync failed, working offline', e); }
+  }
+  return { run, push, remove };
+})();
+
 const DB = (() => {
   let _db = null;
   const DB_NAME = 'UnifiedTrackerV1';
@@ -463,12 +532,15 @@ const DB = (() => {
     });
   }
 
-  function set(store, key, value) {
+  function rawSet(store, key, value) {
     return new Promise((res, rej) => {
       const r = _db.transaction(store, 'readwrite').objectStore(store).put({ key, value });
       r.onsuccess = res;
       r.onerror   = rej;
     });
+  }
+  function set(store, key, value) {
+    return rawSet(store, key, value).then(() => Sync.push(store, key, value));
   }
 
   function del(store, key) {
@@ -476,7 +548,7 @@ const DB = (() => {
       const r = _db.transaction(store, 'readwrite').objectStore(store).delete(key);
       r.onsuccess = res;
       r.onerror   = rej;
-    });
+    }).then(() => Sync.remove(store, key));
   }
 
   function getAll(store) {
@@ -487,7 +559,8 @@ const DB = (() => {
     });
   }
 
-  return { open, get, set, del, getAll };
+  async function sync() { return Sync.run({ getAll, rawSet, STORES }); }
+  return { open, get, set, del, getAll, sync };
 })();
 
 const DataService = {
@@ -999,6 +1072,7 @@ function applyTheme(isDark) {
 
 async function init() {
   await DB.open();
+  await DB.sync();
   await DataService.loadAll(state);
 
   const isDark = localStorage.getItem('wt_theme') === 'dark';
