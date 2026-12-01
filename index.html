@@ -594,7 +594,7 @@ const DB = (() => {
     });
   }
 
-  async function sync() { return Sync.run({ getAll, rawSet, STORES }); }
+  async function sync() { return Sync.run({ get, getAll, rawSet, STORES }); }
   return { open, get, set, del, getAll, sync };
 })();
 
