@@ -441,8 +441,14 @@ button {cursor:pointer;}
 const Sync = (() => {
   const BASE = 'https://firestore.googleapis.com/v1/projects/worklog-saied/databases/(default)/documents/vaults/';
   let vid = null;
+  let ready = false; // pushes are allowed only after a successful pull in this session
   const DIRTY = 'wt_sync_dirty';
 
+  function tfetch(u, opt) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), 40000);
+    return fetch(u, Object.assign({}, opt, { signal: c.signal })).finally(() => clearTimeout(t));
+  }
   function readKey() {
     const m = location.hash.match(/key=([A-Za-z0-9_-]{16,})/);
     if (m) {
@@ -450,40 +456,36 @@ const Sync = (() => {
       history.replaceState(null, '', location.pathname + location.search);
     }
     vid = localStorage.getItem('wt_vault');
-    if (!vid) {
-      const k = (prompt('أدخل مفتاح المزامنة (أو اتركه فاضي للعمل على الجهاز فقط):') || '').trim();
-      if (/^[A-Za-z0-9_-]{16,}$/.test(k)) { vid = k; localStorage.setItem('wt_vault', k); }
-    }
     return vid;
   }
   const url = (id) => BASE + vid + '/kv' + (id ? '/' + encodeURIComponent(id) : '');
   const docId = (store, key) => store + '~' + key;
+  const isMap = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
   async function push(store, key, value) {
     if (!vid) return;
+    if (!ready) { localStorage.setItem(DIRTY, '1'); return; }
     try {
-      const r = await fetch(url(docId(store, key)), { method: 'PATCH', headers: { 'content-type': 'application/json' },
+      const r = await tfetch(url(docId(store, key)), { method: 'PATCH', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ fields: { v: { stringValue: JSON.stringify(value === undefined ? null : value) } } }) });
       if (!r.ok) throw new Error(r.status);
     } catch (e) { localStorage.setItem(DIRTY, '1'); }
   }
   async function remove(store, key) {
-    if (!vid) return;
-    try { const r = await fetch(url(docId(store, key)), { method: 'DELETE' }); if (!r.ok) throw new Error(r.status); }
+    if (!vid || !ready) { if (vid) localStorage.setItem(DIRTY, '1'); return; }
+    try { const r = await tfetch(url(docId(store, key)), { method: 'DELETE' }); if (!r.ok) throw new Error(r.status); }
     catch (e) { localStorage.setItem(DIRTY, '1'); }
   }
 
+  // Local data is never discarded: a failed or empty pull changes nothing, and
+  // day/note maps are merged (server wins on the same day unless this device has unsent changes).
   async function run(db) {
     if (!readKey()) return;
     try {
-      if (localStorage.getItem(DIRTY)) {
-        for (const st of db.STORES) for (const row of await db.getAll(st)) await push(st, row.key, row.value);
-        if (!localStorage.getItem(DIRTY)) { /* cleared below */ }
-        localStorage.removeItem(DIRTY);
-      }
+      const remote = [];
       let token = '';
       do {
-        const r = await fetch(url() + '?pageSize=100' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+        const r = await tfetch(url() + '?pageSize=100' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
         if (!r.ok) throw new Error(r.status);
         const j = await r.json();
         for (const d of (j.documents || [])) {
@@ -492,10 +494,32 @@ const Sync = (() => {
           if (i < 0) continue;
           const store = id.slice(0, i), key = id.slice(i + 1);
           if (!db.STORES.includes(store)) continue;
-          await db.rawSet(store, key, JSON.parse(d.fields.v.stringValue));
+          remote.push([store, key, JSON.parse(d.fields.v.stringValue)]);
         }
         token = j.nextPageToken || '';
       } while (token);
+      ready = true;
+      const dirty = !!localStorage.getItem(DIRTY);
+      const toPush = [];
+      const seen = new Set();
+      for (const [store, key, rv] of remote) {
+        seen.add(store + '~' + key);
+        const lv = await db.get(store, key);
+        let val = rv;
+        if (isMap(rv) && isMap(lv) && (store === 'yearlyDays' || (store === 'noteStore' && key === 'notes'))) {
+          val = dirty ? Object.assign({}, rv, lv) : Object.assign({}, lv, rv);
+          if (JSON.stringify(val) !== JSON.stringify(rv)) toPush.push([store, key, val]);
+        } else if (dirty && lv != null) {
+          val = lv; toPush.push([store, key, val]);
+        }
+        await db.rawSet(store, key, val);
+      }
+      // local items the server does not have yet go up
+      for (const st of db.STORES) for (const row of await db.getAll(st)) {
+        if (!seen.has(st + '~' + row.key)) toPush.push([st, row.key, row.value]);
+      }
+      for (const [st, k, v] of toPush) await push(st, k, v);
+      localStorage.removeItem(DIRTY);
     } catch (e) { console.warn('sync failed, working offline', e); }
   }
   return { run, push, remove };
@@ -1072,8 +1096,13 @@ function applyTheme(isDark) {
 
 async function init() {
   await DB.open();
-  await DB.sync();
+  let _done = false;
+  const syncP = DB.sync().then(() => { _done = true; });
+  await Promise.race([syncP, new Promise(r => setTimeout(r, 4000))]);
   await DataService.loadAll(state);
+  if (!_done) syncP.then(async () => {
+    try { await DataService.loadAll(state); if (state.currentSection === 'work') renderWork(); else if (state.currentSection === 'vault') renderVaultSection(); } catch (e) {}
+  });
 
   const isDark = localStorage.getItem('wt_theme') === 'dark';
   applyTheme(isDark);
