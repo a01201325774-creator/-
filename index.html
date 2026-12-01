@@ -363,6 +363,10 @@ button {cursor:pointer;}
 .pin-btn{padding:20px;border-radius:var(--radius-s);border:1.5px solid var(--border);background:var(--surface2);font-size:24px;font-weight:800;transition:all .15s;}
 .pin-btn:active{background:var(--secondary-l);border-color:var(--secondary)}
 
+/* شريط حالة المزامنة */
+.sync-row{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;font-weight:700;color:#fff;opacity:.95;cursor:pointer}
+.sync-row .sync-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex-shrink:0;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.sync-row #syncText{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   </style>
 </head>
 <body data-theme="light">
@@ -383,6 +387,9 @@ button {cursor:pointer;}
         <div class="topbar-name" id="topbarName">سعيد احمد مبروك</div>
         <div class="topbar-sub" id="topbarSub">✏️ تعديل الملف</div>
       </div>
+    </div>
+    <div class="sync-row" id="syncRow" title="حالة المزامنة">
+      <span class="sync-dot" id="syncDot"></span><span id="syncText">جارٍ التحميل…</span>
     </div>
   </div>
 
@@ -440,9 +447,14 @@ button {cursor:pointer;}
 // ══════════════════════════════════════════════════════════════════
 const Sync = (() => {
   const BASE = 'https://firestore.googleapis.com/v1/projects/worklog-saied/databases/(default)/documents/vaults/';
-  let vid = null;
-  let ready = false; // pushes are allowed only after a successful pull in this session
   const DIRTY = 'wt_sync_dirty';
+  const LASTOK = 'wt_last_sync_ok';
+  let vid = null;
+  let ready = false;
+  let db = null;
+  let running = false;
+  let lastError = '';
+  const subs = new Set();
 
   function tfetch(u, opt) {
     const c = new AbortController();
@@ -462,33 +474,76 @@ const Sync = (() => {
   const docId = (store, key) => store + '~' + key;
   const isMap = (x) => x && typeof x === 'object' && !Array.isArray(x);
 
+  function status() {
+    return {
+      hasKey: !!localStorage.getItem('wt_vault'),
+      ready: ready,
+      pending: !!localStorage.getItem(DIRTY),
+      lastOk: localStorage.getItem(LASTOK) || '',
+      lastError: lastError,
+      running: running
+    };
+  }
+  function notify() { subs.forEach(f => { try { f(status()); } catch (e) {} }); }
+  function onStatus(f) { subs.add(f); try { f(status()); } catch (e) {} return () => subs.delete(f); }
+  function setDb(d) { db = d; }
+  function reset() { ready = false; lastError = ''; localStorage.setItem(DIRTY, '1'); notify(); }
+
+  function fail(err) {
+    localStorage.setItem(DIRTY, '1');
+    if (err) lastError = String(err);
+    notify();
+  }
+
   async function push(store, key, value) {
-    if (!vid) return;
-    if (!ready) { localStorage.setItem(DIRTY, '1'); return; }
+    if (!vid) return false;
+    if (!ready) { fail(''); return false; }
     try {
       const r = await tfetch(url(docId(store, key)), { method: 'PATCH', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ fields: { v: { stringValue: JSON.stringify(value === undefined ? null : value) } } }) });
-      if (!r.ok) throw new Error(r.status);
-    } catch (e) { localStorage.setItem(DIRTY, '1'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return true;
+    } catch (e) { fail(e && e.message ? e.message : e); return false; }
   }
   async function remove(store, key) {
-    if (!vid || !ready) { if (vid) localStorage.setItem(DIRTY, '1'); return; }
-    try { const r = await tfetch(url(docId(store, key)), { method: 'DELETE' }); if (!r.ok) throw new Error(r.status); }
-    catch (e) { localStorage.setItem(DIRTY, '1'); }
+    if (!vid) return false;
+    if (!ready) { fail(''); return false; }
+    try {
+      const r = await tfetch(url(docId(store, key)), { method: 'DELETE' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return true;
+    } catch (e) { fail(e && e.message ? e.message : e); return false; }
   }
 
   async function getDoc(id) {
     const r = await tfetch(url(id));
     if (r.status === 404) return null;
-    if (!r.ok) throw new Error(r.status);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     return JSON.parse(j.fields.v.stringValue);
   }
+
+  // فحص مفتاح مرشح قبل حفظه: ok / empty / error
+  async function probe(key) {
+    try {
+      const u = BASE + encodeURIComponent(key) + '/kv/' + encodeURIComponent(docId('yearlyDays', 'days_' + new Date().getFullYear()));
+      const r = await tfetch(u);
+      if (r.status === 404) return { state: 'empty' };
+      if (!r.ok) return { state: 'error', code: r.status };
+      return { state: 'ok' };
+    } catch (e) {
+      return { state: 'error', code: (e && e.name === 'AbortError') ? 'timeout' : 'network' };
+    }
+  }
+
   // Local data is never discarded: a failed or empty pull changes nothing, and
   // day/note maps are merged (server wins on the same day unless this device has unsent changes).
   // Small docs (days, notes, settings) are fetched first; photos follow in the background, one by one.
-  async function run(db) {
-    if (!readKey()) return;
+  async function run() {
+    if (running || !db) return;
+    if (!readKey()) { notify(); return; }
+    running = true; lastError = ''; notify();
+    let allOk = true;
     try {
       const yr = String(new Date().getFullYear());
       const core = [['yearlyDays', 'days_' + yr], ['noteStore', 'notes'], ['settingsStore', 'appSettings']];
@@ -496,20 +551,28 @@ const Sync = (() => {
       ready = true;
       const dirty = !!localStorage.getItem(DIRTY);
       for (let i = 0; i < core.length; i++) {
-        const [store, key] = core[i], rv = got[i], lv = await db.get(store, key);
-        if (rv == null) { if (lv != null) await push(store, key, lv); continue; }
+        const store = core[i][0], key = core[i][1], rv = got[i];
+        const lv = await db.get(store, key);
+        if (rv == null) { if (lv != null) { if (!(await push(store, key, lv))) allOk = false; } continue; }
         let val = rv;
         if (isMap(rv) && isMap(lv) && store !== 'settingsStore') {
           val = dirty ? Object.assign({}, rv, lv) : Object.assign({}, lv, rv);
-          if (JSON.stringify(val) !== JSON.stringify(rv)) await push(store, key, val);
-        } else if (dirty && lv != null) { val = lv; await push(store, key, val); }
+          if (JSON.stringify(val) !== JSON.stringify(rv)) { if (!(await push(store, key, val))) allOk = false; }
+        } else if (dirty && lv != null) { val = lv; if (!(await push(store, key, val))) allOk = false; }
         await db.rawSet(store, key, val);
       }
-      localStorage.removeItem(DIRTY);
-    } catch (e) { console.warn('sync failed, working offline', e); return; }
+      if (allOk) { localStorage.removeItem(DIRTY); localStorage.setItem(LASTOK, new Date().toISOString()); }
+      else { localStorage.setItem(DIRTY, '1'); }
+    } catch (e) {
+      lastError = (e && e.message) ? e.message : String(e);
+      console.warn('sync failed, working offline', e);
+      running = false; notify(); return;
+    }
+    running = false; notify();
     syncPhotos(db);
   }
-  async function syncPhotos(db) {
+
+  async function syncPhotos(d) {
     try {
       const names = new Set();
       let token = '';
@@ -517,23 +580,38 @@ const Sync = (() => {
         const r = await tfetch(url() + '?pageSize=300&mask.fieldPaths=none' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
         if (!r.ok) throw new Error(r.status);
         const j = await r.json();
-        for (const d of (j.documents || [])) names.add(decodeURIComponent(d.name.split('/').pop()));
+        for (const doc of (j.documents || [])) names.add(decodeURIComponent(doc.name.split('/').pop()));
         token = j.nextPageToken || '';
       } while (token);
       for (const id of names) {
         const i = id.indexOf('~'); const store = id.slice(0, i), key = id.slice(i + 1);
         if (store !== 'workImages' && !(store === 'noteStore' && key.startsWith('nimg_'))) continue;
-        if (await db.get(store, key) != null) continue;
+        if (await d.get(store, key) != null) continue;
         const v = await getDoc(id);
-        if (v != null) await db.rawSet(store, key, v);
+        if (v != null) await d.rawSet(store, key, v);
       }
-      for (const st of ['workImages', 'noteStore']) for (const row of await db.getAll(st)) {
+      for (const st of ['workImages', 'noteStore']) for (const row of await d.getAll(st)) {
         if (st === 'noteStore' && !String(row.key).startsWith('nimg_')) continue;
         if (!names.has(st + '~' + row.key)) await push(st, row.key, row.value);
       }
     } catch (e) { console.warn('photo sync failed', e); }
   }
-  return { run, push, remove };
+
+  function start() {
+    if (start._on) return;
+    start._on = true;
+    const tick = () => {
+      if (document.hidden) return;
+      const st = status();
+      if (st.running || !st.hasKey) return;
+      if (st.pending || !st.lastOk) run();
+    };
+    setInterval(tick, 60000);
+    window.addEventListener('online', () => run());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  }
+
+  return { run, push, remove, status, onStatus, probe, setDb, reset, start };
 })();
 
 const DB = (() => {
@@ -594,7 +672,7 @@ const DB = (() => {
     });
   }
 
-  async function sync() { return Sync.run({ get, getAll, rawSet, STORES }); }
+  async function sync() { Sync.setDb({ get, getAll, rawSet, STORES }); return Sync.run(); }
   return { open, get, set, del, getAll, sync };
 })();
 
@@ -1123,6 +1201,12 @@ async function init() {
   // توجيه افتراضي لقسم العمل
   switchSection('work', { renderWork, renderVault: renderVaultSection });
   bindGlobalEvents();
+
+  Sync.onStatus(renderSyncBar);
+  renderSyncBar();
+  Sync.start();
+  document.getElementById('syncRow')?.addEventListener('click', openKeySheet);
+  if (!localStorage.getItem('wt_vault')) setTimeout(openKeySheet, 800);
 }
 
 function renderWork() {
@@ -1349,15 +1433,27 @@ function openDaySheet(ds) {
     function bindImgButtons(parent) {
       parent.querySelector('#changeImgBtn')?.addEventListener('click', () => document.getElementById('hiddenFileInput').click());
       parent.querySelector('#delImgBtn')?.addEventListener('click', () => setImgZone(null));
-      parent.querySelector('#dlImgBtn')?.addEventListener('click', () => {
+      parent.querySelector('#dlImgBtn')?.addEventListener('click', async () => {
         if (!state.pendingImg64) return;
-        const a = document.createElement('a');
-        a.href = state.pendingImg64;
-        a.download = `work_attendance_${ds}.jpg`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        toast('بدأ التحميل ⬇️');
+        const name = `work_attendance_${ds}.jpg`;
+        try {
+          const blob = await dataUrlToBlob(state.pendingImg64);
+          const saved = await NativeFS.saveFile(name, blob, 'image/jpeg');
+          if (saved.native) {
+            toast('اتحفظ في ' + saved.path);
+            showSavedSheet(name, saved, 'image/jpeg');
+            return;
+          }
+          const a = document.createElement('a');
+          a.href = state.pendingImg64;
+          a.download = name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          toast('بدأ التحميل ⬇️');
+        } catch (err) {
+          toast('فشل الحفظ ❌' + (err && err.message ? ': ' + err.message : ''));
+        }
       });
     }
 
@@ -1511,12 +1607,15 @@ function openProfileSheet() {
         <input class="finp" id="profileId" value="${escHtml(state.userId)}"></div>
       <div class="fg"><label class="flbl" for="profilePIN">رمز PIN للملاحظات السرية</label>
         <input class="finp" id="profilePIN" type="password" placeholder="اتركه فارغاً لإلغائه"></div>
+      <div class="fg"><label class="flbl">مفتاح الخزنة (المزامنة)</label>
+        <button class="btn-save vault" id="openKeyBtn" style="width:100%">🔑 إدخال / تغيير المفتاح</button></div>
       <div class="sheet-actions">
         <button class="btn-cancel" id="cancelProfileBtn">إلغاء</button>
         <button class="btn-save" id="saveProfileBtn">حفظ</button>
       </div>`;
 
     container.querySelector('#cancelProfileBtn')?.addEventListener('click', closeModal);
+    container.querySelector('#openKeyBtn')?.addEventListener('click', () => { closeModal(); setTimeout(openKeySheet, 150); });
     container.querySelector('#saveProfileBtn')?.addEventListener('click', async () => {
       const name = container.querySelector('#profileName')?.value?.trim();
       const uid  = container.querySelector('#profileId')?.value?.trim();
@@ -1564,10 +1663,10 @@ async function exportData() {
     ]);
 
     const workImages = {};
-    workImgsRaw.forEach(r => { workImages[r.key] = r.value; });
+    workImgsRaw.forEach(row => { workImages[row.key] = row.value; });
 
     const noteImages = {};
-    noteImgsRaw.forEach(r => { if (r.key && r.key.startsWith('nimg_')) noteImages[r.key] = r.value; });
+    noteImgsRaw.forEach(row => { if (row.key && row.key.startsWith('nimg_')) noteImages[row.key] = row.value; });
 
     const data = {
       v: 3, exportDate: new Date().toISOString(),
@@ -1576,18 +1675,29 @@ async function exportData() {
       workImages, noteImages,
     };
 
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const json = JSON.stringify(data, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const name = `work_backup_${todayStr()}.json`;
+
+    // داخل الـAPK: حفظ مباشر على الجهاز، وبعدها المشاركة اختيارية
+    const saved = await NativeFS.saveFile(name, blob, 'application/json');
+    if (saved.native) {
+      toast('اتحفظ في ' + saved.path);
+      showSavedSheet(name, saved, 'application/json');
+      return;
+    }
+
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    a.download = `work_backup_${todayStr()}.json`;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast('تم التصدير ✅');
   } catch (err) {
-    toast('فشل التصدير ❌');
+    toast('فشل التصدير ❌' + (err && err.message ? ': ' + err.message : ''));
   }
 }
 
@@ -1730,6 +1840,182 @@ function handleImageUpload(file) {
     img.src = e.target.result;
   };
   reader.readAsDataURL(file);
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  شريط حالة المزامنة + مفتاح الخزنة + حفظ الملفات على الجهاز
+// ══════════════════════════════════════════════════════════════════
+function fmtSyncTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return hh + ':' + mm;
+  return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + hh + ':' + mm;
+}
+
+function renderSyncBar(st) {
+  const row = document.getElementById('syncRow');
+  const dot = document.getElementById('syncDot');
+  const txt = document.getElementById('syncText');
+  if (!row || !dot || !txt) return;
+  if (!st) st = Sync.status();
+  let color = '#22c55e', text = '';
+  if (!st.hasKey) {
+    color = '#ef4444';
+    text = 'المزامنة متوقفة: مفيش مفتاح — اضغط هنا';
+  } else if (st.running) {
+    color = '#38bdf8';
+    text = 'جارٍ المزامنة…';
+  } else if (st.pending) {
+    color = '#f59e0b';
+    text = 'فيه تعديلات مش مرفوعة' + (st.lastOk ? ' — آخر مزامنة ' + fmtSyncTime(st.lastOk) : ' — لسه ماحصلتش مزامنة');
+  } else if (!st.lastOk) {
+    color = '#f59e0b';
+    text = 'لسه ماحصلتش مزامنة';
+  } else {
+    text = 'آخر مزامنة ' + fmtSyncTime(st.lastOk);
+  }
+  dot.style.background = color;
+  txt.textContent = text;
+  row.dataset.state = !st.hasKey ? 'nokey' : (st.pending ? 'pending' : 'ok');
+}
+
+function keyFingerprint(key) {
+  try {
+    const enc = new TextEncoder().encode(key);
+    return crypto.subtle.digest('SHA-256', enc).then(buf => {
+      const b = Array.from(new Uint8Array(buf)).slice(0, 4).map(x => x.toString(16).padStart(2, '0')).join('');
+      return b;
+    }).catch(() => '');
+  } catch (e) { return Promise.resolve(''); }
+}
+
+async function localHasData() {
+  try {
+    const d = await DB.get('yearlyDays', 'days_' + new Date().getFullYear());
+    if (d && Object.keys(d).length) return true;
+    const n = await DB.get('noteStore', 'notes');
+    return !!(n && Object.keys(n).length);
+  } catch (e) { return false; }
+}
+
+function openKeySheet() {
+  openModal(container => {
+    const has = !!localStorage.getItem('wt_vault');
+    container.innerHTML = `
+      <div class="sheet-title">🔑 مفتاح الخزنة</div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.9;margin:6px 0 14px">
+        المفتاح هو اللي بيوصّل بياناتك بالسحابة. مفيش مفتاح = مفيش مزامنة.
+        <br>${has ? 'الجهاز ده عليه مفتاح محفوظ بالفعل.' : 'الجهاز ده مالوش مفتاح لحد دلوقتي.'}
+      </div>
+      <div class="fg"><label class="flbl" for="keyInput">${has ? 'مفتاح جديد (لو عايز تغييره)' : 'المفتاح'}</label>
+        <input class="finp" id="keyInput" type="password" autocomplete="off" spellcheck="false" placeholder="الصق المفتاح هنا"></div>
+      <div id="keyMsg" style="font-size:12px;line-height:1.9;margin-top:8px;color:var(--text2)"></div>
+      <div class="sheet-actions">
+        <button class="btn-cancel" id="cancelKeyBtn">إغلاق</button>
+        <button class="btn-save" id="saveKeyBtn">تحقق وحفظ</button>
+      </div>`;
+
+    container.querySelector('#cancelKeyBtn')?.addEventListener('click', closeModal);
+    container.querySelector('#saveKeyBtn')?.addEventListener('click', async () => {
+      const inp = container.querySelector('#keyInput');
+      const msg = container.querySelector('#keyMsg');
+      const btn = container.querySelector('#saveKeyBtn');
+      const k = (inp.value || '').trim();
+      if (!/^[A-Za-z0-9_-]{16,}$/.test(k)) {
+        msg.textContent = '⚠️ المفتاح لازم يكون 16 حرف على الأقل (حروف وأرقام و - و _).';
+        return;
+      }
+      btn.disabled = true;
+      msg.textContent = 'جارٍ التحقق…';
+      const p = await Sync.probe(k);
+      btn.disabled = false;
+      if (p.state === 'error') {
+        msg.textContent = '❌ مقدرتش أتحقق من المفتاح (كود: ' + p.code + '). اتأكد من النت وحاول تاني.';
+        return;
+      }
+      if (p.state === 'empty') {
+        const hasLocal = await localHasData();
+        if (hasLocal && container.dataset.confirm !== '1') {
+          container.dataset.confirm = '1';
+          msg.innerHTML = '⚠️ المفتاح ده مالوش أي بيانات على السحابة، والجهاز فيه بيانات.<br>' +
+            'لو كمّلت، بيانات الجهاز هتترفع على خزنة جديدة ومش هتشوف بياناتك القديمة.<br>' +
+            '<b>لو متأكد اضغط «تحقق وحفظ» تاني.</b>';
+          return;
+        }
+      }
+      localStorage.setItem('wt_vault', k);
+      inp.value = '';
+      const fp = await keyFingerprint(k);
+      Sync.reset();
+      closeModal();
+      toast('المفتاح اتحفظ ✅' + (fp ? ' (بصمة ' + fp + ')' : ''));
+      renderSyncBar();
+      Sync.run();
+    });
+  }, 'key');
+}
+
+// ══ حفظ ملفات على الجهاز (يشتغل جوه الـAPK، وبيستخدم التنزيل العادي على الموقع) ══
+const NativeFS = (() => {
+  function plugin() {
+    try {
+      const C = window.Capacitor;
+      if (!C || !C.isNativePlatform || !C.isNativePlatform()) return null;
+      return (typeof C.registerPlugin === 'function') ? C.registerPlugin('SaveFile') : (C.Plugins && C.Plugins.SaveFile);
+    } catch (e) { return null; }
+  }
+  function toBase64(blob) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => { const s = String(r.result || ''); res(s.slice(s.indexOf(',') + 1)); };
+      r.onerror = () => rej(new Error('قراءة الملف فشلت'));
+      r.readAsDataURL(blob);
+    });
+  }
+  async function saveFile(name, blob, mime) {
+    const p = plugin();
+    if (!p || typeof p.saveToDownloads !== 'function') return { native: false };
+    const b64 = await toBase64(blob);
+    const out = await p.saveToDownloads({ filename: name, data: b64, mimeType: mime });
+    return { native: true, path: out.path, uri: out.uri, bytes: out.bytes };
+  }
+  async function shareFile(uri, mime, title) {
+    const p = plugin();
+    if (!p || typeof p.shareFile !== 'function') return false;
+    await p.shareFile({ uri: uri, mimeType: mime, title: title || 'مشاركة الملف' });
+    return true;
+  }
+  return { saveFile, shareFile, isNative: () => !!plugin() };
+})();
+
+function dataUrlToBlob(u) {
+  return fetch(u).then(r => r.blob());
+}
+
+function showSavedSheet(name, r, mime) {
+  openModal(container => {
+    container.innerHTML = `
+      <div class="sheet-title">✅ اتحفظ الملف</div>
+      <div style="font-size:13px;line-height:1.9;margin:8px 0 4px">
+        <div style="font-weight:800">${escHtml(name)}</div>
+        <div style="color:var(--text2);font-size:12px;margin-top:4px">المكان: ${escHtml(r.path || '')}</div>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn-cancel" id="savedCloseBtn" style="flex:1">إغلاق</button>
+        <button class="btn-save" id="savedShareBtn" style="flex:1">📤 مشاركة</button>
+      </div>`;
+    container.querySelector('#savedCloseBtn')?.addEventListener('click', closeModal);
+    container.querySelector('#savedShareBtn')?.addEventListener('click', async () => {
+      try {
+        const ok = await NativeFS.shareFile(r.uri, mime, name);
+        if (!ok) toast('المشاركة مش متاحة هنا');
+      } catch (e) { toast('المشاركة فشلت ❌'); }
+    });
+  }, 'saved');
 }
 
 document.addEventListener('DOMContentLoaded', init);
